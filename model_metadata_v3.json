@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-01T23:21:43.315016",
+  "trained_on": "2026-12-01T23:54:07.676265",
   "version": "v3_unified_regression",
   "num_days": 1795,
   "num_forecast_days": 500,
@@ -9,37 +9,37 @@
     "end": "2026-12-01"
   },
   "performance": {
-    "cv_mae": 1.13,
-    "cv_bucket_accuracy_1f": 0.2679,
-    "residual_std": 2.16,
+    "cv_mae": 1.12,
+    "cv_bucket_accuracy_1f": 0.2646,
+    "residual_std": 1.65,
     "per_fold_mae": [
       1.08,
       1.08,
       0.87,
-      1.07,
-      1.54
+      1.09,
+      1.47
     ],
     "per_fold_bucket_acc": [
-      0.3184,
-      0.2174
+      0.2985,
+      0.2308
     ]
   },
   "top_features": [
     {
-      "name": "mm_mean",
-      "importance": 0.5598
+      "name": "atm_predicted_high",
+      "importance": 0.4672
     },
     {
-      "name": "atm_predicted_high",
-      "importance": 0.2052
+      "name": "mm_mean",
+      "importance": 0.2993
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0476
+      "importance": 0.0305
     },
     {
-      "name": "accu_post_9am_delta",
-      "importance": 0.0003
+      "name": "accu_last",
+      "importance": 0.0004
     },
     {
       "name": "atm_925mb_temp_max",
@@ -51,6 +51,10 @@
     },
     {
       "name": "atm_dewpoint_mean",
+      "importance": 0.0003
+    },
+    {
+      "name": "accu_post_9am_delta",
       "importance": 0.0002
     },
     {
@@ -63,26 +67,22 @@
     },
     {
       "name": "atm_wind_dir_cos",
-      "importance": 0.0001
+      "importance": 0.0002
     },
     {
       "name": "mm_gem_max",
-      "importance": 0.0001
+      "importance": 0.0002
     },
     {
-      "name": "accu_last",
-      "importance": 0.0001
-    },
-    {
-      "name": "intra_heating_rate_pm",
-      "importance": 0.0001
-    },
-    {
-      "name": "atm_vs_forecast_diff",
-      "importance": 0.0001
+      "name": "mm_icon_max",
+      "importance": 0.0002
     },
     {
       "name": "mm_gem_hrdps_max",
+      "importance": 0.0002
+    },
+    {
+      "name": "atm_pressure_mean",
       "importance": 0.0001
     }
   ],
