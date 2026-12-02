@@ -214,16 +214,19 @@ jobs:
           # rebase, 'theirs' is the commit being replayed (our work), 'ours' is
           # upstream/main. Main's other advances (forecast-log commits, which we
           # never stage) are preserved normally. No autostash → no marker pop.
+          pushed=0
           for i in 1 2 3 4 5; do
             git fetch origin main || true
             if git rebase -X theirs origin/main && git push origin HEAD:main; then
-              echo "Pushed on attempt $i"
+              echo "Pushed on attempt $i"; pushed=1
               break
             fi
             echo "Push attempt $i failed, retrying in 10s..."
             git rebase --abort 2>/dev/null || true
             sleep 10
           done
+          # A lost push used to exit 0 — the night's models silently vanished.
+          if [ "$pushed" != "1" ]; then echo "::error::push failed after 5 attempts"; exit 1; fi
 
   notify-failure:
     needs: retrain

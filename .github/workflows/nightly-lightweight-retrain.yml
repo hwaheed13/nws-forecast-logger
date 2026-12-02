@@ -122,12 +122,30 @@ jobs:
           python export_predictions_ledger.py --city lax
         continue-on-error: true
 
+      # THE SERVED MODEL (2026-12): v17 consensus. Extends the day-before
+      # forecast history (Open-Meteo previous-runs + our NWS/AccuWeather logs +
+      # official actuals), re-fits, and re-runs the walk-forward backtest that
+      # gates it against the free forecasts. NOT continue-on-error: this is
+      # what prediction_writer serves, so a crash must alert. (A failed
+      # Open-Meteo fetch is handled inside — it keeps the existing history.)
+      - name: Train served model (v17 consensus, walk-forward gated)
+        run: |
+          python consensus_model.py --city nyc --update --train
+          python consensus_model.py --city lax --update --train
+
+      # Like-for-like scoreboard (production ledger vs NWS/AccuWeather d-1 vs
+      # v17 backtest, same days, real Kalshi grid) → scoreboard.json, which
+      # the dashboard reads.
+      - name: Production scoreboard
+        run: python production_report.py --json
+
       - name: Commit updated model files and heating windows
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add *.pkl *model_metadata*.json *coverage_report.json heating_windows.py \
-                  *predictions_ledger.csv 2>/dev/null || true
+                  *predictions_ledger.csv *consensus_history.csv *consensus_metadata.json \
+                  *consensus_backtest.csv *scoreboard.json 2>/dev/null || true
           # Stage deletions of tracked .pkl/metadata when the airtight gate
           # skips a version (see train_models.py _gate_and_filter_for_version).
           git add -u '*.pkl' '*model_metadata*.json' 2>/dev/null || true
@@ -147,16 +165,19 @@ jobs:
             # our work). Retry loop matches retrain-model.yml — the old
             # single-shot `push || true` silently dropped the night's models
             # whenever a forecast commit landed mid-rebase.
+            pushed=0
             for i in 1 2 3 4 5; do
               git fetch origin main || true
               if git rebase -X theirs origin/main && git push origin HEAD:main; then
-                echo "Pushed on attempt $i"
+                echo "Pushed on attempt $i"; pushed=1
                 break
               fi
               echo "Push attempt $i failed, retrying in 10s..."
               git rebase --abort 2>/dev/null || true
               sleep 10
             done
+            # A lost push used to exit 0 — the night's models silently vanished.
+            if [ "$pushed" != "1" ]; then echo "::error::push failed after 5 attempts"; exit 1; fi
           fi
 
   notify-failure:

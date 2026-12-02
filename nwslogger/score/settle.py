@@ -8,7 +8,29 @@ package-native API; the underscored names remain for legacy call sites.
 from __future__ import annotations
 
 import json
+import math
 from typing import Optional
+
+
+def round_half_up(x: float) -> int:
+    """Deterministic x.5 → up. Python's round() is banker's rounding
+    (46.5 → 46, 47.5 → 48), which put x.5 centers in different buckets than
+    the JS frontend's Math.round and flipped WIN/MISS on boundary days."""
+    return int(math.floor(float(x) + 0.5))
+
+
+def bucket_contains(label: str, temp_int: int) -> Optional[bool]:
+    """Does Kalshi bucket `label` ("48-49", "<=47", ">=56") contain temp_int?
+    None if the label is unparseable."""
+    try:
+        if label.startswith(">="):
+            return temp_int >= int(label[2:])
+        if label.startswith("<="):
+            return temp_int <= int(label[2:])
+        lo, hi = label.split("-")
+        return int(lo) <= temp_int <= int(hi)
+    except (ValueError, AttributeError):
+        return None
 
 
 def _find_kalshi_bucket_for_temp(predicted_temp: float, kalshi_buckets: dict) -> Optional[str]:
@@ -23,7 +45,7 @@ def _find_kalshi_bucket_for_temp(predicted_temp: float, kalshi_buckets: dict) ->
     The predicted_temp is rounded to nearest integer, then we find
     which bucket that integer falls into.
     """
-    temp_int = int(round(predicted_temp))
+    temp_int = round_half_up(predicted_temp)
 
     for label in kalshi_buckets:
         # Upper edge: ">=70" means 70 and above
@@ -79,6 +101,19 @@ def _bucket_center_temp(ml_bucket: str) -> Optional[float]:
     return None
 
 
+def _snapshot_parity(mkt: dict) -> Optional[int]:
+    """Low-edge parity (0/1) of the 2°F range buckets in a market snapshot."""
+    for label in mkt:
+        if "-" in label and not label.startswith(("<=", ">=")):
+            try:
+                lo, hi = label.split("-")
+                if int(hi) - int(lo) == 1:
+                    return int(lo) % 2
+            except ValueError:
+                continue
+    return None
+
+
 def _score_bucket(ml_bucket: str, actual_int: int, kalshi_snapshot_raw,
                   ml_center: Optional[float] = None) -> bool:
     """Return True (WIN) iff the actual high lands in the SAME Kalshi bucket
@@ -100,21 +135,41 @@ def _score_bucket(ml_bucket: str, actual_int: int, kalshi_snapshot_raw,
     """
     center = ml_center if ml_center is not None else _bucket_center_temp(ml_bucket)
 
-    if kalshi_snapshot_raw and center is not None:
+    mkt = None
+    if kalshi_snapshot_raw:
         try:
             mkt = (json.loads(kalshi_snapshot_raw)
                    if isinstance(kalshi_snapshot_raw, str) else kalshi_snapshot_raw)
-            if mkt:
-                actual_kalshi = _find_kalshi_bucket_for_temp(float(actual_int), mkt)
-                ml_kalshi = _find_kalshi_bucket_for_temp(float(center), mkt)
-                # Both must map into the live market structure; a WIN is strict
-                # same-bucket equality. If either fails to map (degenerate or
-                # partial snapshot), fall through to the direct range check
-                # below rather than risk a spurious match.
-                if actual_kalshi is not None and ml_kalshi is not None:
-                    return ml_kalshi == actual_kalshi
         except Exception:
-            pass
+            mkt = None
+
+    if mkt:
+        # 1. The stored pick IS a listed Kalshi bucket → grade the pick itself.
+        #    (The displayed bucket is the max-probability bucket, which can
+        #    legitimately differ from the bucket holding the point estimate —
+        #    e.g. center 46.5 between two buckets. Grading the center instead
+        #    scored a bucket the user never saw: LAX 2026-11-05 stored "79-80",
+        #    actual 78, scored WIN.)
+        if ml_bucket in mkt:
+            hit = bucket_contains(ml_bucket, int(actual_int))
+            if hit is not None:
+                return hit
+        # 2. Legacy rows whose stored label is the raw 1°F model bin: map the
+        #    center temp and the actual into the market structure.
+        if center is not None:
+            actual_kalshi = _find_kalshi_bucket_for_temp(float(actual_int), mkt)
+            ml_kalshi = _find_kalshi_bucket_for_temp(float(center), mkt)
+            if actual_kalshi is not None and ml_kalshi is not None:
+                return ml_kalshi == actual_kalshi
+            # 3. Partial snapshot (edge buckets were dropped by the 2026 label
+            #    parsing bug): rebuild the 2°F grid from the listed ranges'
+            #    parity. Never fall through to the inclusive check on a raw
+            #    1°F label — "65-66" means high=65, and reading it as {65,66}
+            #    manufactured false WINs.
+            parity = _snapshot_parity(mkt)
+            if parity is not None:
+                c = round_half_up(center)
+                return (c - parity) // 2 == (int(actual_int) - parity) // 2
 
     # Fallback: direct bucket check (no usable Kalshi snapshot).
     # Kalshi "68-69" covers both 68°F and 69°F — inclusive on both ends.
@@ -138,3 +193,4 @@ def _score_bucket(ml_bucket: str, actual_int: int, kalshi_snapshot_raw,
 find_kalshi_bucket_for_temp = _find_kalshi_bucket_for_temp
 bucket_center_temp = _bucket_center_temp
 score_bucket = _score_bucket
+snapshot_parity = _snapshot_parity

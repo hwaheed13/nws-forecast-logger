@@ -2388,9 +2388,12 @@ def _fetch_kalshi_market_probs(target_date_iso: str) -> dict:
             else:
                 continue
 
-            # Parse bucket label from subtitle or title
-            label = m.get("subtitle") or m.get("title") or ""
-            bucket = _parse_kalshi_bucket(label)
+            # Bucket label. Prefer the STRUCTURED strike fields: Kalshi nulled
+            # `subtitle` in 2026 and the `title` fallback ("...be <48° on...")
+            # matches no label regex, so both edge buckets were silently
+            # dropped for months (4 of 6 markets parsed; edge-day picks got
+            # ~0 confidence and scoring fell back to raw labels).
+            bucket = _kalshi_bucket_from_market(m)
             if bucket:
                 result[bucket] = round(prob, 4)
 
@@ -2406,6 +2409,33 @@ def _fetch_kalshi_market_probs(target_date_iso: str) -> dict:
     except Exception as e:
         print(f"⚠️ Kalshi market fetch failed: {e}")
         return {}
+
+
+def _kalshi_bucket_from_market(m: dict) -> Optional[str]:
+    """Kalshi market dict → our bucket label ("48-49", "<=47", ">=56").
+
+    Strikes are authoritative: `between` floor..cap inclusive; `less` cap=48
+    means settle < 48 → "<=47"; `greater` floor=55 means settle > 55 → ">=56".
+    Falls back to the text labels for older/odd payloads.
+    """
+    try:
+        st = str(m.get("strike_type") or "").lower()
+        fl, cap = m.get("floor_strike"), m.get("cap_strike")
+        if st == "between" and fl is not None and cap is not None:
+            return f"{int(math.floor(float(fl)))}-{int(math.floor(float(cap)))}"
+        if st in ("less", "less_or_equal") and cap is not None:
+            c = float(cap)
+            return f"<={int(math.ceil(c)) - 1}" if st == "less" else f"<={int(math.floor(c))}"
+        if st in ("greater", "greater_or_equal") and fl is not None:
+            f_ = float(fl)
+            return f">={int(math.floor(f_)) + 1}" if st == "greater" else f">={int(math.ceil(f_))}"
+    except (TypeError, ValueError):
+        pass
+    for field in ("yes_sub_title", "subtitle", "title"):
+        b = _parse_kalshi_bucket(m.get(field) or "")
+        if b:
+            return b
+    return None
 
 
 def _parse_kalshi_price(raw) -> Optional[float]:
@@ -2440,6 +2470,14 @@ def _parse_kalshi_bucket(label: str) -> Optional[str]:
     m = re.match(r".*?(\d+)°?\s*(?:to|-|–)\s*(\d+)°", clean)
     if m:
         return f"{m.group(1)}-{m.group(2)}"
+
+    # Title-style strict edges: "be <48° on" → "<=47" ; "be >55° on" → ">=56"
+    m = re.search(r"<\s*(\d+)°", clean)
+    if m:
+        return f"<={int(m.group(1)) - 1}"
+    m = re.search(r">\s*(\d+)°", clean)
+    if m:
+        return f">={int(m.group(1)) + 1}"
 
     # Upper edge: "70° or more", "70° or above", "Above 70°", "70° or higher"
     m = re.search(r"(\d+)°?\s*or\s*(?:more|above|higher|greater)", clean, re.IGNORECASE)
@@ -2531,7 +2569,47 @@ def _map_ml_to_kalshi_buckets(
         return None, 0.0, {}
 
     best = max(kalshi_aligned, key=kalshi_aligned.get)
+    if kalshi_aligned[best] <= 0.0:
+        # No probability mass landed in any listed bucket (partial market
+        # snapshot). max() would return the FIRST label with 0% confidence —
+        # an arbitrary bucket (NYC 2026-11-26: center 47.4°F stored "56-57").
+        # Signal "no aligned pick" so the caller uses the direct center map.
+        return None, 0.0, kalshi_aligned
     return best, kalshi_aligned[best], kalshi_aligned
+
+
+def _finalize_kalshi_pick(payload: dict, ml: Optional[dict], market_probs: dict,
+                          is_canonical_write: bool,
+                          direct_bucket: Optional[str]) -> None:
+    """Shared post-step for the D0 and D+1 Kalshi remap blocks.
+
+    - If the probability remap produced no pick, fall back to the bucket that
+      contains the center temp (never leave the raw 1°F model bin as the pick).
+    - The canonical bucket must be the Kalshi bucket the user would have bet,
+      not the raw 1°F bin: canonical fields used to be assigned BEFORE the
+      remap, so `ml_bucket_canonical` was e.g. "65-66" on an even-parity day
+      (canonical parity disagreed with the market on ~46% of days).
+    - Clear a stale runner-up when this run produced none.
+    """
+    if not ml or not market_probs:
+        return
+    probs = ml.get("ml_bucket_probs")
+    if isinstance(probs, str):
+        try:
+            probs = json.loads(probs)
+        except Exception:
+            probs = None
+    best, _, aligned = _map_ml_to_kalshi_buckets(probs or {}, market_probs)
+    if best is None and direct_bucket:
+        payload["ml_bucket"] = direct_bucket
+        payload["ml_confidence"] = float((aligned or {}).get(direct_bucket, 0.0))
+        print(f"🎯 Kalshi pick via direct center map: {direct_bucket}")
+    if payload.get("ml_bucket") in market_probs:
+        if "ml_bucket_2" not in payload:
+            payload["ml_bucket_2"] = None
+            payload["ml_bucket_2_prob"] = None
+        if is_canonical_write:
+            payload["ml_bucket_canonical"] = payload["ml_bucket"]
 
 
 def _compute_bet_signal(
@@ -3844,14 +3922,55 @@ def _compute_ml_prediction(
             # available again, instead of letting a fallback speak for the model.
             # (v16 DIRECT is excluded: its regressor output is self-contained and
             # does not depend on an external anchor.)
-            if (_use_hrrr_anchor and _hrrr_base is None
+            # ── v17 CONSENSUS (2026-12) — the served model ───────────────────
+            # Skill-weighted stack of a GBM residual on a debiased multi-source
+            # day-before anchor + debiased AccuWeather/NWS (consensus_model.py).
+            # Replaces the HRRR+KNN center, which ignored NWS/AccuWeather and
+            # lost to both in production. Everything below (HRRR/NBM/atm tiers)
+            # is now the FALLBACK chain for when the consensus cannot run.
+            _cons = None
+            try:
+                import consensus_model as _cm
+                _cons = _cm.predict(
+                    _CITY_KEY, target_date_iso,
+                    nws=_valid_temp(features.get("nws_last")),
+                    accu=_valid_temp(features.get("accu_last")) if has_accu else None,
+                )
+            except Exception as _cons_e:
+                _cons = None
+                _has_bundle = False
+                try:
+                    _has_bundle = _cm.load_bundle(_CITY_KEY) is not None
+                except Exception:
+                    pass
+                if _has_bundle:
+                    # The served model exists but its live inputs could not be
+                    # fetched (Open-Meteo 429/503). Do NOT answer with the
+                    # legacy HRRR chain — alternating models run-to-run flips
+                    # the bucket for no meteorological reason. Abstain; the
+                    # caller holds the last good prediction until inputs return.
+                    print(f"⏸️ Consensus inputs unavailable ({_cons_e}) — abstaining "
+                          f"(return None) so the caller holds the last-good prediction.")
+                    return None
+                print(f"   ⚠️ Consensus model not installed ({_cons_e}) — legacy fallback chain")
+
+            if (_cons is None and _use_hrrr_anchor and _hrrr_base is None
                     and _nbm_base is None and not has_atm):
                 print(f"⏸️ No model anchor available (HRRR/NBM/atm all missing) "
                       f"for {active_version} — abstaining (return None) so the "
                       f"caller holds the last-good prediction. No fabrication.")
                 return None
 
-            if _v16_direct and active_regressor is not None:
+            if _cons is not None:
+                v2_temp = float(_cons["center"])
+                active_version = _cons["version"]
+                _cc = _cons["components"]
+                print(f"   Center temp: {v2_temp:.1f}°F ({active_version}: "
+                      f"gbm={_cc.get('gbm')} accu*={_cc.get('accu')} nws*={_cc.get('nws')} "
+                      f"anchor={_cc.get('anchor')} · {_cons['n_models']} models, "
+                      f"spread σ={_cons['spread_sd']:.1f}°F)")
+
+            elif _v16_direct and active_regressor is not None:
                 # v16 DIRECT (legacy pkl, target = actual_high):
                 # regressor output IS the final prediction. Do NOT add HRRR.
                 v2_temp = float(active_regressor.predict(X_v2)[0])
@@ -4005,7 +4124,22 @@ def _compute_ml_prediction(
             # SHAPE — skewed tails on cap-break / sea-breeze days that the
             # Gaussian-dampened classifier can't express.
             bucket_probs = None
-            _qpack = _v16_quantiles() if use_v16 else None
+            if _cons is not None:
+                try:
+                    # Re-centre on the FINAL point (the physical cap may have
+                    # moved it) so the pick and the point cannot disagree.
+                    _pm = (_cons["bucket_probs_1f"] if abs(v2_temp - _cons["center"]) < 0.05
+                           else _cm.probs_for_center(_CITY_KEY, v2_temp, _cons["spread_sd"]))
+                    bucket_probs = [
+                        {"bucket": b, "probability": p}
+                        for b, p in sorted(_pm.items(), key=lambda kv: -kv[1])
+                    ]
+                    print(f"   📊 Bucket probs: {active_version} walk-forward error "
+                          f"distribution ({len(bucket_probs)} integer temps)")
+                except Exception as _cp_e:
+                    print(f"   ⚠️ Consensus bucket probs failed: {_cp_e}")
+                    bucket_probs = None
+            _qpack = _v16_quantiles() if (use_v16 and not bucket_probs) else None
             if _qpack and _v16_residual and _hrrr_base is not None:
                 try:
                     from model_config import quantile_bucket_probs as _qbp
@@ -6844,6 +6978,29 @@ def score_yesterday_prediction(rows: list[dict], target_date_iso: Optional[str] 
         )
         with urllib.request.urlopen(patch_req, timeout=10) as resp:
             _ = resp.read()
+
+        # Fan the verdict out to EVERY snapshot row of this target date.
+        # Since 2026-04-17 each 3-hour bucket is its own row (~8 per date,
+        # both leads); patching only the latest one meant readers that pick a
+        # different row (ledger export, dashboard stats) saw the day as
+        # unscored — NYC showed 2 scored days out of ~210.
+        try:
+            fan = {k: v for k, v in patch_data.items() if k != "atm_snapshot"}
+            fan_req = urllib.request.Request(
+                f"{endpoint}?city=eq.{_CITY_KEY}&target_date=eq.{yesterday_iso}"
+                f"&idempotency_key=neq.{idem_key}",
+                data=json.dumps(fan).encode("utf-8"), method="PATCH",
+                headers={
+                    "Content-Type": "application/json",
+                    "apikey": key, "Authorization": f"Bearer {key}",
+                    "Prefer": "return=minimal",
+                },
+            )
+            with urllib.request.urlopen(fan_req, timeout=10) as resp:
+                _ = resp.read()
+        except Exception as _fan_e:
+            print(f"⚠️ Score fan-out to sibling rows failed: {_fan_e}")
+
         print(f"{'✅' if is_win else '❌'} Yesterday ({yesterday_iso}): ML={ml_bucket}, "
               f"Actual={actual_high}°F → {result}")
 
@@ -7605,7 +7762,8 @@ def write_today_for_today(target_date_iso: Optional[str] = None) -> None:
     # Guarded by `not past_cutoff` so we never retroactively set canonical after peak heating.
     existing_has_canonical = isinstance(existing, dict) and existing.get("ml_bucket_canonical") is not None
     is_canonical_write = (
-        (existing is _LOCK_NOT_FOUND or not existing_has_canonical)
+        (existing is _LOCK_NOT_FOUND
+         or (isinstance(existing, dict) and not existing_has_canonical))
         and ml is not None
         and not past_cutoff
     )
@@ -8631,6 +8789,10 @@ def write_today_for_today(target_date_iso: Optional[str] = None) -> None:
                 print(f"📌 market_prob_at_prediction={payload['market_prob_at_prediction']:.4f} for bucket '{direct_bucket}'")
                 print(f"📐 kelly_fraction={kelly_f:.1%} (half-Kelly — bet this % of bankroll)")
 
+    if ml and market_probs:
+        _finalize_kalshi_pick(payload, ml, market_probs, is_canonical_write,
+                              direct_bucket)
+
     # ── Inject flip-history tracking into atm_snapshot (no schema change) ───
     # Persists ml_flip_occurred=True even when the bucket RETURNS to canonical.
     # Without this the dashboard shows no evidence a flip ever happened.
@@ -8879,7 +9041,11 @@ def write_today_for_tomorrow(tomorrow_iso: Optional[str] = None) -> None:
     # not the model's internal 1°F buckets (which don't match Kalshi's daily structure).
     # Market opens ~10am ET the day before. Runs before 10am will skip canonical write.
     existing_has_canonical_d1 = isinstance(existing, dict) and existing.get("ml_bucket_canonical") is not None
-    is_canonical_write = (existing is _LOCK_NOT_FOUND or not existing_has_canonical_d1) and ml is not None and bool(tomorrow_market_probs)
+    is_canonical_write = (
+        (existing is _LOCK_NOT_FOUND
+         or (isinstance(existing, dict) and not existing_has_canonical_d1))
+        and ml is not None and bool(tomorrow_market_probs)
+    )
 
     ts = now_nyc().isoformat()
     now_hour = int(now_nyc().strftime("%H"))
@@ -9062,6 +9228,10 @@ def write_today_for_tomorrow(tomorrow_iso: Optional[str] = None) -> None:
                 payload["kelly_fraction"] = kelly_f
                 print(f"📌 market_prob_at_prediction={payload['market_prob_at_prediction']:.4f} for bucket '{direct_bucket}'")
                 print(f"📐 kelly_fraction={kelly_f:.1%} (half-Kelly — bet this % of bankroll)")
+
+    if ml and market_probs:
+        _finalize_kalshi_pick(payload, ml, market_probs, is_canonical_write,
+                              direct_bucket)
 
     # Write nws_d0 (= tomorrow's current NWS forecast) so the dashboard can show
     # "D+1 NWS: 55°F" immediately from ml.tomorrowNwsD0 without waiting for a

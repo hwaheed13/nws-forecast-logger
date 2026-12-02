@@ -69,14 +69,19 @@ jobs:
         run: python run_smart.py
         
       - name: Run AccuWeather logger (today & tomorrow)
+        if: ${{ !cancelled() }}
         env:
           ACCU_API_KEY: ${{ secrets.ACCU_API_KEY }}
           ACCU_LOCATION_KEY: ${{ secrets.ACCU_LOCATION_KEY }}
           TZ: America/New_York
         run: python accuweather_logger.py
         
+      # `if: !cancelled()` on every later step: one failing step (an AccuWeather
+      # 5xx, a Supabase blip) used to skip ALL of LA and the CSV commit, losing
+      # that run's NYC data too. The job still ends red and notifies.
       # Write predictions to Supabase (reads CSVs, does NOT modify repo)
       - name: Write Supabase predictions (today_for_today + today_for_tomorrow)
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
@@ -89,17 +94,20 @@ jobs:
 
       # ----- LA data collection -----
       - name: Run NWS logger (LA)
+        if: ${{ !cancelled() }}
         env:
           TASK: ${{ github.event.inputs.task || 'smart_all' }}
         run: python run_smart.py --city lax
 
       - name: Run AccuWeather logger (LA)
+        if: ${{ !cancelled() }}
         env:
           ACCU_API_KEY: ${{ secrets.ACCU_API_KEY }}
           ACCU_LOCATION_KEY_LAX: ${{ secrets.ACCU_LOCATION_KEY_LAX }}
         run: python accuweather_logger.py --city lax
 
       - name: Write Supabase predictions - LA
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
@@ -109,6 +117,7 @@ jobs:
         run: python prediction_writer.py --city lax both
 
       - name: Remove empty/blank lines
+        if: ${{ !cancelled() }}
         run: |
           for f in nws_forecast_log.csv accuweather_log.csv lax_nws_forecast_log.csv lax_accuweather_log.csv; do
             if [ -f "$f" ]; then
@@ -118,6 +127,7 @@ jobs:
           done
 
       - name: Commit and push CSV
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

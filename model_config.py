@@ -805,7 +805,7 @@ def temp_to_bucket_label(temp_f: float) -> str:
     Uses round() so 75.6 → NWS reports 76 → bucket '76-77'.
     Safe for training (NWS actuals are integers, round(N)==floor(N) for ints).
     """
-    low = int(round(temp_f))
+    low = int(math.floor(float(temp_f) + 0.5))  # half-up, matches settle.round_half_up
     return f"{low}-{low + 1}"
 
 

@@ -16,8 +16,19 @@ ul{padding-left:20px}li{margin-bottom:6px}
 <p>What's new and improved on Daily Dew Point.</p>
 
 <div class="version">
-<h2>April 12, 2026</h2>
+<h2>December 1, 2026</h2>
 <div class="date">Latest</div>
+<ul>
+  <li><strong>New prediction model</strong> — Picks now come from a model that weighs a dozen weather models together with the NWS and AccuWeather forecasts, corrects each for its recent bias at the station, and learns when the consensus tends to be wrong. It retrains every night on the previous day's official high.</li>
+  <li><strong>Redesigned dashboard</strong> — The pick comes first: the most likely Kalshi bucket, the model's probability for every bucket, and the live market price beside it. The previous layout is still available as the Classic dashboard.</li>
+  <li><strong>An honest scoreboard</strong> — The model, NWS and AccuWeather are graded on the same days, against the official high, on each day's real Kalshi buckets. The model is graded on its first call of the day, not on later updates.</li>
+  <li><strong>Edge buckets restored</strong> — The lowest and highest Kalshi buckets ("47° or below", "56° or above") had been missing from the model's view of the market; they are back, so very warm and very cold days are picked and scored correctly.</li>
+</ul>
+</div>
+
+<div class="version">
+<h2>April 12, 2026</h2>
+<div class="date"></div>
 <ul>
   <li><strong>Reversal Risk panel</strong> — A new section below today's prediction shows how likely the current pick is to shift before settlement, and whether conditions support an actual high that blows past all forecasts. Backed by historical data from similar setups and updated throughout the day.</li>
   <li><strong>Heating window mode</strong> — Between 10 AM and 3 PM local time, when temperature peaks typically occur, the dashboard automatically increases its refresh rate and signals that it's watching closely. Observations update every 2 minutes during this window instead of every 5.</li>

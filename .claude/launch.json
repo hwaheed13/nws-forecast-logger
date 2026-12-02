@@ -4,8 +4,22 @@
     {
       "name": "dev",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "3456", "--directory", "/Users/hyderwaheed/nws-forecast-logger/public"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "3456",
+        "--directory",
+        "/Users/hyderwaheed/nws-forecast-logger/public"
+      ],
       "port": 3456
+    },
+    {
+      "name": "dashboard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/dev-server.mjs"
+      ],
+      "port": 3000
     }
   ]
 }

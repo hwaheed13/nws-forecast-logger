@@ -7,7 +7,46 @@
 - Anyone can read NWS, AccuWeather, HRRR for free. **Our only edge is predicting where these public forecasts are wrong** (cap-break days, sea-breeze days, overnight peaks, urban heat island, stall regimes).
 - A model that just outputs HRRR has zero moat (anyone has HRRR). A model that learns HRRR's *systematic errors* over 4 years and corrects them has the moat.
 
-**Concretely for v16 (unified residual, both cities as of 2026-07-25):**
+**THE SERVED MODEL IS v17 CONSENSUS (2026-12-01) — `consensus_model.py`.**
+The 2026-12 audit found v16 was trained nightly but NEVER SERVED: production's
+point was day-before HRRR + a KNN that could not see NWS/AccuWeather
+(`prediction_writer.py` labelled the v16 residual "legacy logging only"). On
+the same days, real Kalshi grid, last 30d NYC: production bucket hit 19% vs
+AccuWeather 42% vs NWS 36% (MAE 2.78 / 1.42 / 1.71). "Beating HRRR" was never
+the bar — **the bar is the best free day-before forecast (usually AccuWeather).**
+- Inputs, ONE lead everywhere: what ~12 NWP models (Open-Meteo previous-runs,
+  2024-01→), NWS and AccuWeather each said THE DAY BEFORE → `*consensus_history.csv`.
+- anchor = debiased, skill-weighted blend (trailing 60d) → HistGB on
+  (actual − anchor), recency-weighted → stacked with debiased Accu/NWS by
+  trailing walk-forward skill. Bucket probs = the model's own out-of-sample
+  error distribution (median-centred, scaled by source spread).
+- Every metric is WALK-FORWARD (fit on days < t−1). `*consensus_metadata.json`
+  → `gate.passed` is false when the stack is not ahead of the best free
+  forecast; the dashboard shows a "no measured edge" banner in that case.
+- Walk-forward at ship: NYC MAE 1.51 / bucket 40% vs Accu 1.80 / 36%;
+  LAX 1.34 / 49% vs Accu 1.59 / 44%. `python production_report.py` is the
+  verdict once v17 has served days (its "v17 bt" column is a backtest until then).
+- Inference: `prediction_writer._compute_ml_prediction` asks
+  `consensus_model.predict` first. If the bundle exists but live inputs fail
+  it ABSTAINS (caller holds last-good) — it must never alternate with the
+  legacy HRRR chain, which now only runs when no consensus bundle is installed.
+- Model family: HistGradientBoosting IS the XGBoost/LightGBM algorithm class.
+  Swapping libraries changes nothing; anchor, lead-consistency and serving did.
+- Known limits: (1) trained at ~24h lead, canonical is locked ~10am the day
+  before (~29h); (2) same-day (D0) updates reuse the day-before model with
+  fresher inputs — there is no dedicated intraday model yet.
+
+**Kalshi structure rules (2026-12 fixes — do not regress):**
+- Bucket labels come from `strike_type`/`floor_strike`/`cap_strike`
+  (`_kalshi_bucket_from_market`). Kalshi nulled `subtitle`; the title fallback
+  silently dropped BOTH edge buckets for months (4 of 6 markets parsed).
+- Rounding is half-up everywhere (`settle.round_half_up`), never `round()`.
+- WIN/MISS grades the DISPLAYED pick when it is a real Kalshi label; the
+  canonical bucket is stored after the Kalshi remap (`_finalize_kalshi_pick`).
+- The ledger (`export_predictions_ledger.build_ledger`) is ONE self-scored row
+  per date, coalesced across the ~8 snapshot rows, scored from official actuals.
+
+**Legacy v16 (fallback only; unified residual, both cities as of 2026-07-25):**
 - Target: `actual_high − hrrr_anchor` (residual). Forces model to learn HRRR's errors, not regurgitate it.
 - **Anchor (2026-07-26): `mm_hrrr_max_d1` — the DAY-BEFORE HRRR run** (Open-Meteo
   previous-runs API, backfilled by `backfill_multimodel_history.py --include-hrrr`,
@@ -74,18 +113,26 @@
 
 ## Architecture cheat-sheet
 
-- `train_models.py` — trains v1 → v16 cascade. v16 = unified residual (the moat).
+- `consensus_model.py` — v17, THE SERVED MODEL: history update, nightly train,
+  walk-forward gate, live predict. Tests: `tests/test_consensus_model.py`.
+- `train_models.py` — legacy v1 → v16 cascade (fallback only since 2026-12).
 - `prediction_writer.py` — inference. v16 inference path detects DIRECT vs RESIDUAL via `_v16_is_residual()` reading metadata.
 - `model_metadata_v16.json` — source of truth for which architecture is loaded.
 - `coverage_report.json` — gates regression detection. `_record_coverage` uses MAX-WINS so v16's smaller features_df doesn't clobber v15's view.
 - `backfill_bl_925.py` + `backfill_multimodel_history.py` — populate 4yr atmospheric/multi-model history that the moat features depend on.
 - `backfill_official_actuals.py` — official CLI ground truth (see above).
-- `export_predictions_ledger.py` → `*predictions_ledger.csv` → `production_report.py` — the production moat measurement loop.
+- `export_predictions_ledger.py` → `*predictions_ledger.csv` → `production_report.py --json`
+  → `*scoreboard.json` — the production measurement loop; the dashboard reads the JSON.
+- `public/index.html` — dashboard (rewritten 2026-12; ~500 lines). `public/classic.html`
+  is the old 8.8k-line page, kept for its live-observation panels.
+  Local preview: `node scripts/dev-server.mjs` → http://localhost:3000/?dev=1
 
 ## Workflow scheduling
 
 - `nightly-lightweight-retrain.yml` — 05:00 UTC, model-only refresh + ledger
-  export; no coverage-report ownership.
+  export + **v17 consensus update/train + scoreboard**; no coverage-report
+  ownership. consensus training refuses to run if the newest official high is
+  >4 days old (so "stopped learning" opens an issue instead of passing).
 - `retrain-model.yml` — heavy retrain at 05:15 UTC (15 min after nightly, on
   purpose). Both share concurrency group `model-training` (no-cancel) because
   they write the SAME model files — they used to fire at the same hour and
@@ -97,6 +144,20 @@
   workflow appends merge instead of one side being dropped.
 
 ## Recent firefighting
+
+2026-12-01 (full review — "is it predicting the Kalshi bucket?"):
+- v16 never served; production lost to AccuWeather and NWS → v17 consensus.
+- Kalshi edge buckets dropped since `subtitle` went null → strike-field parsing.
+- Canonical bucket stored as raw 1°F bin (wrong parity ~46% of days); pick with
+  0% confidence when no mass aligned; banker's rounding → all fixed.
+- Scores patched onto 1 of ~8 rows/date and exported from an arbitrary one
+  (NYC: 2 scored days of ~210) → fan-out patch + self-scoring ledger.
+- A transient Supabase read error could re-canonicalise mid-day → guarded.
+- Push-retry loops exited 0 after 5 failures; logger skipped LA + the CSV
+  commit on any NYC step failure; two dead v13 workflows removed.
+- NOT fixed (need Supabase/product decisions): `prediction_logs` is readable
+  with the public anon key (paywall is client-side only); D0 and D+1 rows share
+  idempotency keys; `is_canonical` is rewritten False by later writes.
 
 2026-07-25 (full audit — "1 year of data" review):
 - Ground truth was wrong (grid temps, mean 2.1°F off) → `backfill_official_actuals.py`.

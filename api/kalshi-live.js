@@ -55,8 +55,10 @@ export default async function handler(req, res) {
       const prob = impliedYesProb(m); // 0..1 or null
       if (prob == null) continue;
       
-      const label = m.subtitle || m.title || m.ticker || "Range";
-      const range = parseRangeFromLabel(label);
+      const label = m.yes_sub_title || m.subtitle || m.title || m.ticker || "Range";
+      // Structured strikes are authoritative (Kalshi nulled `subtitle` in 2026);
+      // label parsing is only the fallback.
+      const range = rangeFromStrikes(m) || parseRangeFromLabel(label);
       
       ranges.push({
         label,
@@ -103,6 +105,18 @@ function toKalshiEventTicker(dateISO, series = "KXHIGHNY") {
   const yy = Y.slice(-2);
   const mon = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"][Number(M)-1];
   return `${series}-${yy}${mon}${D}`;
+}
+
+// between: floor..cap inclusive · less: settle < cap · greater: settle > floor
+function rangeFromStrikes(m) {
+  const t = String(m.strike_type || "").toLowerCase();
+  const fl = Number(m.floor_strike), cap = Number(m.cap_strike);
+  if (t === "between" && m.floor_strike != null && m.cap_strike != null) return { min: Math.floor(fl), max: Math.floor(cap) };
+  if (t === "less" && m.cap_strike != null) return { min: null, max: Math.ceil(cap) - 1 };
+  if (t === "less_or_equal" && m.cap_strike != null) return { min: null, max: Math.floor(cap) };
+  if (t === "greater" && m.floor_strike != null) return { min: Math.floor(fl) + 1, max: null };
+  if (t === "greater_or_equal" && m.floor_strike != null) return { min: Math.ceil(fl), max: null };
+  return null;
 }
 
 // Parse temperature ranges from Kalshi labels/titles
