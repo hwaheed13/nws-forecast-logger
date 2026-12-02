@@ -161,6 +161,13 @@ def predict_day(city: str, target_date: str, is_today: bool) -> Optional[dict]:
         trading = any((b["price"] or 0) > 0 for b in market)
         prices = {b["label"]: b["price"] for b in market} if trading else {}
         pick, prob = ranked[0]
+        # Don't flap. On 2026-12-02 the New York pick changed five times in two
+        # hours while the point sat on a bucket edge (49.3–49.9°F). A new bucket
+        # must lead the one we last published by a clear margin before the pick moves.
+        prev = last_pick(city, target_date)
+        if prev and prev != pick and prev in aligned and prob - aligned[prev] < SWITCH_MARGIN:
+            pick, prob = prev, aligned[prev]
+            ranked = [(pick, prob)] + [kv for kv in ranked if kv[0] != pick]
         if prob <= 0:                                   # no mass in any listed bucket
             t = round_half_up(best["center"])
             pick = next((b["label"] for b in market if bucket_contains(b["label"], t)), pick)
@@ -246,6 +253,48 @@ def publish(row: dict) -> str:
 
 # ───────────────────────── record ─────────────────────────
 
+SWITCH_MARGIN = 0.10          # probability lead a new bucket needs before the pick changes
+TIMELINE_DAYS = 4
+
+
+def _log_rows(city: str, tail: int = 4000) -> list[dict]:
+    path = log_path(city)
+    if not path.exists():
+        return []
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    return rows[-tail:]
+
+
+def last_pick(city: str, target_date: str) -> Optional[str]:
+    for r in reversed(_log_rows(city)):
+        if r.get("target_date") == target_date and r.get("pick"):
+            return r["pick"]
+    return None
+
+
+def write_timeline(city: str) -> None:
+    """{prefix}pick_timeline.json — for each recent day, every time the pick
+    changed (plus the latest call). The dashboard uses it to say honestly how
+    much of the day the model was on the winning bucket and when it got there."""
+    days: dict[str, list[dict]] = {}
+    for r in _log_rows(city):
+        if not r.get("pick"):
+            continue
+        seq = days.setdefault(r["target_date"], [])
+        entry = {"t": r["ts_utc"], "pick": r["pick"], "prob": float(r["pick_prob"] or 0),
+                 "point": float(r["point_f"]), "lead": r["lead"],
+                 "obs_max": float(r["obs_max"]) if r.get("obs_max") else None,
+                 "market_leader": r.get("market_leader") or None}
+        if not seq or seq[-1]["pick"] != entry["pick"]:
+            seq.append(entry)
+        else:
+            seq[-1]["last_t"] = r["ts_utc"]            # still holding this pick
+    keep = sorted(days)[-TIMELINE_DAYS:]
+    Path(f"{get_city_config(city)['model_prefix']}pick_timeline.json").write_text(
+        json.dumps({"city": city, "days": {d: days[d] for d in keep}}, indent=1))
+
+
 def log_path(city: str) -> Path:
     return Path(f"{get_city_config(city)['model_prefix']}engine_log.csv")
 
@@ -281,6 +330,7 @@ def run(city: str, dry_run: bool = False, publish_rows: bool = False) -> list[di
               + (f" ({r['pick_prob']:.0%}" + (f" vs {r['market_price_of_pick']:.0%} market" if r.get("market_price_of_pick") is not None else "") + ")" if r.get("pick") else ""))
     if rows and not dry_run:
         append(city, rows)
+        write_timeline(city)
         if publish_rows:
             for r in rows:
                 try:

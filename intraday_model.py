@@ -410,6 +410,24 @@ def train(city: str) -> Optional[dict]:
             "day_before_mae": round(float(np.abs(x["P"] - x["actual"]).mean()), 3),
             "day_before_bucket_hit": round(_hit(x["P"].values, x["actual"].values), 3),
         })
+    # The faithful question: by each hour, how often has the pick ALREADY
+    # settled on the winning bucket and never left it again? Being right at
+    # some point, or at the first call by luck, does not count.
+    locked, right_share = {h: [] for h in HOURS}, []
+    for _, g in T.groupby("date"):
+        g = g.sort_values("h")
+        if len(g) < len(HOURS) - 2:
+            continue
+        p, a = np.floor(g["pred"].values + 0.5), g["actual"].values
+        for k in (0, 1):
+            ok = (p - k) // 2 == (a - k) // 2
+            tail = np.flip(np.logical_and.accumulate(np.flip(ok)))     # right from here to the end
+            for h, v in zip(g["h"].astype(int), tail):
+                locked[h].append(bool(v))
+            trading = (g["h"] >= 6) & (g["h"] <= 17)
+            right_share.append(float(ok[trading.values].mean()))
+    locked_by_hour = [{"hour": h, "locked": round(float(np.mean(v)), 3)} for h, v in locked.items() if len(v) >= 60]
+
     model = _fit(D)
     bundle = {"version": VERSION, "city": city, "model": model, "resid": resid,
               "trained_on": datetime.utcnow().isoformat() + "Z"}
@@ -423,6 +441,8 @@ def train(city: str) -> Optional[dict]:
         "train_end": D["date"].max().strftime("%Y-%m-%d"),
         "features": FEATURES, "time_basis": "local standard time",
         "walk_forward_days": int(T["date"].nunique()), "by_hour": by_hour,
+        "locked_by_hour": locked_by_hour,
+        "share_of_day_on_winner": round(float(np.mean(right_share)), 3) if right_share else None,
     }
     paths["meta"].write_text(json.dumps(meta, indent=2))
     pick = {b["hour"]: b for b in by_hour}

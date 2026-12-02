@@ -480,7 +480,7 @@
     async function load() {
       const c = CITIES[city], today = isoIn(c.tz), tomorrow = addDays(today, 1);
       const cols = "target_date,lead_used,timestamp,ml_f,ml_bucket,ml_confidence,ml_bucket_probs,ml_bucket_canonical,ml_f_canonical,ml_version,nws_d0,nws_d1,accuweather,kalshi_market_snapshot";
-      const [pred, snap, mT, mM, obs, now, six, dsmTxt, atm, flip, models, board, meta, intra] = await Promise.all([
+      const [pred, snap, mT, mM, obs, now, six, dsmTxt, atm, flip, models, board, meta, intra, timeline] = await Promise.all([
         sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow]).not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
         sb.from("prediction_logs").select("timestamp,atm_snapshot").eq("city", city).eq("target_date", today).eq("lead_used", "today_for_today").not("atm_snapshot", "is", null).order("timestamp", { ascending: false }).limit(1),
         loadMarket(today), loadMarket(tomorrow),
@@ -490,12 +490,12 @@
         city === "nyc" ? soft(fetch("/api/nws-dsm?issuedby=NYC&site=NWS&product=DSM").then((r) => r.ok ? r.text() : null)) : null,
         soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
         loadModels(c, today, tomorrow), repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
-        repoJSON(`${c.prefix}intraday_metadata.json`),
+        repoJSON(`${c.prefix}intraday_metadata.json`), repoJSON(`${c.prefix}pick_timeline.json`),
       ]);
       let s = snap.data && snap.data[0] ? snap.data[0].atm_snapshot : null;
       if (typeof s === "string") { try { s = JSON.parse(s); } catch { s = null; } }
       state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, now, six, dsmTxt, atm, flip, models,
-                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, intra, today, tomorrow, loadedAt: new Date() };
+                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, intra, timeline, today, tomorrow, loadedAt: new Date() };
       render();
     }
     /* Newest row = the live call. The FIRST recorded call is what gets graded. */
@@ -546,6 +546,17 @@
       if (off != null && box) box.innerHTML = `<h3>Official high</h3><div class="big">${deg(off)}<small>climate report</small></div><div class="minis"><span>This is the number Kalshi settles on</span></div>`;
     }
 
+    /* Every bucket the model held for a day, in order, with when it took each one. */
+    function pickHistory(dateISO, buckets) {
+      const v = dayView(dateISO), tl = (state.timeline?.days || {})[dateISO] || [];
+      const pts = tl.map((e) => ({ t: Date.parse(e.t), key: e.pick }));
+      const first = pts.length ? pts[0].t : Infinity;
+      if (v) for (const r of v.rows) { const t = Date.parse(r.timestamp); if (t < first && buckets.some((b) => bucketKey(b) === r.ml_bucket)) pts.push({ t, key: r.ml_bucket }); }
+      pts.sort((a, b) => a.t - b.t);
+      const seg = []; for (const p of pts) if (!seg.length || seg[seg.length - 1].key !== p.key) seg.push(p);
+      return seg;
+    }
+
     /* 2 · prediction cards */
     function renderCard(el, title, dateISO) {
       const c = CITIES[city], v = dayView(dateISO), isToday = dateISO === state.today;
@@ -567,7 +578,7 @@
         const runner = order.length && order[0][0] >= 0.05 ? order[0] : null;
         const max = 1, n20 = Math.round(p[top] * 20);
         body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}</div>
-          <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%)` : ""}</div>
+          <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%) · the two together <b>${Math.round((p[top] + runner[0]) * 100)}%</b>` : ""}</div>
 ${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const b = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return b.open_bucket_hit == null ? "" : `<div class="sub" style="margin-top:-8px">Updated with today's station readings. At this hour, with the high still to come, it has been right <b>${pct(b.open_bucket_hit)}</b> of the time.</div>`; })()}
                     <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
@@ -582,8 +593,17 @@ ${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return 
           const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
           const graded = firstB || buckets[top], hit = bucketKey(graded) === bucketKey(settled);
           const tbl = body.slice(body.indexOf('<div class="dist"'));
-          body = `<div class="pick"><div class="bucket">${esc(bucketText(settled))}</div><div class="conf"><b class="${hit ? "hit" : "miss"}">${hit ? "Hit" : "Miss"}</b><span>settled by the market</span></div></div>
-            <div class="sub">${firstB ? "First call" : "The call"} was <b>${esc(bucketText(graded))}</b>${v.firstCall ? ` (${Number(v.firstCall.ml_f_canonical).toFixed(1)}°F)` : ""} · final call ${esc(bucketText(buckets[top]))} at ${Math.round(p[top] * 100)}%</div>` + tbl;
+          // Faithful verdict: not "was any call right", but when the model got onto
+          // the winning bucket for good, and how much of the day it spent there.
+          const seg = pickHistory(dateISO, buckets), win = bucketKey(settled), end = Date.now();
+          const onIt = seg.reduce((sum, x, i) => sum + (x.key === win ? (i + 1 < seg.length ? seg[i + 1].t : end) - x.t : 0), 0);
+          const span = seg.length ? end - seg[0].t : 0, share = span ? onIt / span : null;
+          const last = seg[seg.length - 1], locked = last && last.key === win ? last.t : null;
+          const label = (k) => { const bb = buckets.find((x) => bucketKey(x) === k); return bb ? bucketText(bb) : k; };
+          const verdict = !seg.length ? "No calls recorded" : locked == null ? "Missed" : seg.length === 1 ? "Right all day" : `Locked on ${clock(locked, c.tz)}`;
+          const cls = locked == null ? "miss" : share != null && share >= 0.6 ? "hit" : "";
+          body = `<div class="pick"><div class="bucket">${esc(bucketText(settled))}</div><div class="conf"><b class="${cls}">${esc(verdict)}</b><span>settled by the market</span></div></div>
+            <div class="sub">${share == null ? "" : `The model was on the winning bucket for <b>${Math.round(share * 100)}%</b> of the time it was calling this day. `}${seg.length > 1 ? `Its calls, in order: ${seg.slice(-6).map((x) => `${esc(label(x.key))} <span class="muted">${esc(clock(x.t, c.tz))}</span>`).join(" → ")}.` : ""}</div>` + tbl;
         }
         if (!settled && !shift) {
           // "Prediction shifted today — A → B": every bucket the model has held for this day, in order.
@@ -802,14 +822,14 @@ const fin = w.production_ml_final;
           <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
             ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F.</div></div>`;
       }
-      // Only hours and days where the official high was NOT yet visible in the station data:
-      // once it is on the thermometer, being "right" is not a prediction.
-      const bh = (state.intra?.by_hour || []).filter((b) => b.open_bucket_hit != null && b.open_share >= 0.3 && b.hour >= 6 && b.hour % 2 === 0 || [13, 15].includes(b.hour) && b.open_bucket_hit != null && b.open_share >= 0.3);
+      // The faithful chart: by each hour, how often is the pick ALREADY on the winning
+      // bucket and never leaves it again. Being right once, or by a lucky first call, does not count.
+      const lk = (state.intra?.locked_by_hour || []).filter((b) => b.hour >= 6 && b.hour <= 20 && b.hour % 2 === 0);
+      const nowHit = Object.fromEntries((state.intra?.by_hour || []).map((b) => [b.hour, b.bucket_hit]));
       const clockH = (h) => h === 12 ? "Noon" : h < 12 ? `${h} AM` : `${h - 12} PM`;
-      $("byhour").hidden = !bh.length;
-      if (bh.length) $("byhour").innerHTML = `<h3>How early is it right?</h3><div class="cap">Winning-bucket hit rate while the high is still to come — only days where it was not yet showing in the station data at that hour (standard time)</div>
-        <div class="hours">${bh.map((b) => `<div><div class="col" style="gap:5px"><i style="height:${Math.round(b.open_day_before_bucket_hit * 110)}px;background:var(--line-2)" title="day-before call"></i><i style="height:${Math.round(b.open_bucket_hit * 110)}px" title="same-day model"></i></div><b>${pct(b.open_bucket_hit)}</b> <span class="muted">vs ${pct(b.open_day_before_bucket_hit)}</span><br>${clockH(b.hour)}<br><span class="muted">${pct(b.open_share)} of days open</span></div>`).join("")}</div>
-        <div class="legend"><span><i class="lm"></i>Same-day model</span><span><i class="lm" style="background:var(--line-2)"></i>Day-before call on the same days</span></div>`;
+      $("byhour").hidden = !lk.length;
+      if (lk.length) $("byhour").innerHTML = `<h3>How early does it know?</h3><div class="cap">Share of days the pick was already on the winning bucket and stayed there (standard time)${state.intra.share_of_day_on_winner != null ? ` · on an average day it is on the winner ${pct(state.intra.share_of_day_on_winner)} of the time between 6 AM and 5 PM` : ""}</div>
+        <div class="hours">${lk.map((b) => `<div><div class="col"><i style="height:${Math.round(b.locked * 110)}px"></i></div><b>${pct(b.locked)}</b><br>${clockH(b.hour)}${nowHit[b.hour] != null ? `<br><span class="muted">right at that hour ${pct(nowHit[b.hour])}</span>` : ""}</div>`).join("")}</div>`;
       const cal = state.meta?.calibration || [];
       $("calib").innerHTML = `<h3>Can you trust the percentages?</h3><div class="cap">What the model said vs. how often it won, on days it had not seen</div>` +
         (cal.length ? `<div class="calib">${cal.map((b) => `<div><div class="pair"><i class="s" style="height:${(b.said * 130).toFixed(0)}px"></i><i class="h" style="height:${(b.happened * 130).toFixed(0)}px"></i></div>Said <b>${pct(b.said)}</b><br>Won <b>${pct(b.happened)}</b><br><span class="muted">${b.n} days</span></div>`).join("")}</div>` : `<div class="muted">Published after the next nightly retrain.</div>`);
