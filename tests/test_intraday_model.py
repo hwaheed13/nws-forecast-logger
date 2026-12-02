@@ -1,0 +1,62 @@
+"""Same-day model — parsing and invariants (2026-12)."""
+from datetime import timedelta
+
+import numpy as np
+import pandas as pd
+
+import intraday_model as im
+
+
+def test_metar_t_group_and_six_hour_max():
+    m = "KNYC 021751Z AUTO 31003KT 10SM CLR 06/M02 A3017 RMK AO2 SLP209 T00561022 10061 21011 $"
+    t, mx6 = im.parse_metar(m)
+    assert abs(t - 42.08) < 0.01            # 5.6°C
+    assert abs(mx6 - 42.98) < 0.01          # 6.1°C
+    t, mx6 = im.parse_metar("KNYC 160451Z AUTO 31003KT M04/M06 A3017 RMK AO2 T10391061 410171050 $")
+    assert abs(t - 24.98) < 0.01 and np.isnan(mx6)     # 4-group is NOT a 6-hour max
+    assert all(np.isnan(v) for v in im.parse_metar(None))
+
+
+def _day(temps, mx6=None):
+    t0 = pd.Timestamp("2026-06-01")
+    rows = [{"t": t0 + timedelta(hours=h, minutes=51), "date": t0, "hr": h + 51 / 60, "tmpf": v,
+             "dwpf": 50.0, "sknt": 5.0, "drct": 180.0, "sky": 1.0,
+             "mx6": (mx6 or {}).get(h, np.nan)} for h, v in enumerate(temps)]
+    return pd.DataFrame(rows)
+
+
+def test_six_hour_max_only_counts_inside_the_day():
+    temps = [60 + h for h in range(14)]
+    # A report at 00:51 covers the previous evening — it must be ignored.
+    f = im.day_features(_day(temps, {0: 95.0}), 13, P=75.0, sd=2.0, doy=152)
+    assert f["has6"] == 0.0 and f["mx"] == 72.0
+    # A report at 12:51 covers 06:51–12:51 today — it counts, even above the hourly max.
+    f = im.day_features(_day(temps, {12: 74.3}), 13, P=75.0, sd=2.0, doy=152)
+    assert f["has6"] == 1.0 and f["mx"] == 74.3 and f["mxhr"] == 72.0
+
+
+def test_too_few_reports_abstains():
+    assert im.day_features(_day([60, 61]), 14, P=75.0, sd=2.0, doy=152) is None
+
+
+def test_probabilities_respect_the_observed_floor():
+    resid = np.linspace(-2, 2, 81).tolist()
+    p = im.int_probs(resid, center=70.2, floor_f=71.4)
+    assert abs(sum(p.values()) - 1.0) < 1e-6
+    assert min(p) >= 70                      # nothing more than one degree under the observed max
+    wide = im.int_probs(resid, center=70.2, floor_f=40.0)
+    assert min(wide) < 70
+
+
+def test_prediction_never_below_observed_max():
+    class Down:                              # a model that always says "much colder"
+        def predict(self, X):
+            return np.full(len(X), -9.0)
+    X = pd.DataFrame([{**{k: 0.0 for k in im.FEATURES}, "P": 70.0, "mx": 74.0}])
+    assert im._apply(Down(), X)[0] == 74.0
+
+
+def test_predict_is_silent_for_other_days(monkeypatch):
+    monkeypatch.setitem(im._CACHE, "nyc", {"version": im.VERSION, "model": None, "resid": {}})
+    other = (im.lst_now("nyc").date() + timedelta(days=1)).isoformat()
+    assert im.predict("nyc", other, P=50.0) is None

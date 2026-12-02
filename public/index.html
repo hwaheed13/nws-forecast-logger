@@ -87,6 +87,14 @@
     .box .big small { font-size: 13px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; margin-left: 6px; }
     .box .minis { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; color: var(--ink-2); }
     .box .minis b { color: var(--ink); font-weight: 600; }
+    .vers { display: grid; grid-template-columns: 110px 1fr; gap: 6px 14px; font-size: 13.5px; align-items: baseline; }
+    .vers dt { font-weight: 600; color: var(--ink-2); } .vers dd { margin: 0; color: var(--ink-2); }
+    .vers dd span { color: var(--ink-3); font-size: 12px; margin-right: 3px; } .vers dd b { font-weight: 600; color: var(--ink-2); } .vers dd b.cur { color: var(--ink); }
+    .vers dd i { font-style: normal; color: var(--ink-3); margin: 0 6px; }
+    .vhead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; } .vhead button { margin-left: auto; border: 0; background: none; padding: 0; color: var(--model-ink); font-size: 13px; font-weight: 600; }
+    .hours { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 10px; align-items: end; }
+    .hours > div { text-align: center; font-size: 12.5px; color: var(--ink-2); } .hours .col { height: 110px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 6px; position: relative; }
+    .hours .col i { width: 26px; border-radius: 5px 5px 0 0; background: var(--model); display: block; } .hours b { color: var(--ink); }
     .trail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); display: grid; gap: 6px; }
     .trail h4 { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
     .trail ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; }
@@ -289,7 +297,7 @@
           <article class="card" id="card-tomorrow" aria-live="polite"></article>
         </div>
         <button type="button" class="readlink" id="read-link" data-goto="why"></button>
-        <button type="button" class="readlink" id="rev-link" data-goto="changes" style="margin-top:12px"></button>
+        <div class="panel" id="versions" style="margin-top:12px" hidden></div>
       </div>
 
       <!-- CHANGES: every revision of every forecast -->
@@ -340,6 +348,7 @@
           </div>
         </div>
         <div class="grid2" id="board"></div>
+        <div class="panel" id="byhour" style="margin-top:20px"></div>
         <div class="panel" id="calib" style="margin-top:20px"></div>
         <section aria-labelledby="h-how">
           <div class="sec-head"><div><h2 id="h-how">How the pick is made</h2></div></div>
@@ -471,7 +480,7 @@
     async function load() {
       const c = CITIES[city], today = isoIn(c.tz), tomorrow = addDays(today, 1);
       const cols = "target_date,lead_used,timestamp,ml_f,ml_bucket,ml_confidence,ml_bucket_probs,ml_bucket_canonical,ml_f_canonical,ml_version,nws_d0,nws_d1,accuweather,kalshi_market_snapshot";
-      const [pred, snap, mT, mM, obs, now, six, dsmTxt, atm, flip, models, board, meta] = await Promise.all([
+      const [pred, snap, mT, mM, obs, now, six, dsmTxt, atm, flip, models, board, meta, intra] = await Promise.all([
         sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow]).not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
         sb.from("prediction_logs").select("timestamp,atm_snapshot").eq("city", city).eq("target_date", today).eq("lead_used", "today_for_today").not("atm_snapshot", "is", null).order("timestamp", { ascending: false }).limit(1),
         loadMarket(today), loadMarket(tomorrow),
@@ -481,11 +490,12 @@
         city === "nyc" ? soft(fetch("/api/nws-dsm?issuedby=NYC&site=NWS&product=DSM").then((r) => r.ok ? r.text() : null)) : null,
         soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
         loadModels(c, today, tomorrow), repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
+        repoJSON(`${c.prefix}intraday_metadata.json`),
       ]);
       let s = snap.data && snap.data[0] ? snap.data[0].atm_snapshot : null;
       if (typeof s === "string") { try { s = JSON.parse(s); } catch { s = null; } }
       state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, now, six, dsmTxt, atm, flip, models,
-                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, today, tomorrow, loadedAt: new Date() };
+                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, intra, today, tomorrow, loadedAt: new Date() };
       render();
     }
     /* Newest row = the live call. The FIRST recorded call is what gets graded. */
@@ -510,26 +520,30 @@
       const fc = (v, isToday) => { const r = v && v.latest; const nws = r ? (isToday ? (r.nws_d0 ?? r.nws_d1) : (r.nws_d1 ?? r.nws_d0)) : null;
         return `<div class="big">${deg(nws)}<small>NWS</small></div><div class="minis"><span>AccuWeather <b>${deg(r && r.accuweather)}</b></span><span>Model <b>${deg(r && r.ml_f, 1)}</b></span></div>`; };
       $("readings").innerHTML = `
-        <div class="box"><h3>Today's latest forecast</h3>${fc(t, true)}<div class="trail" id="trail-today"></div></div>
-        <div class="box"><h3>${d ? "Daily summary high" : "High so far"}</h3><div class="big">${d ? deg(d.max) : deg(oh && oh.v, 1)}<small>${d ? esc(d.at) : oh && oh.at ? esc(clock(oh.at, c.tz)) : ""}</small></div>
+        <div class="box"><h3>Today's forecast</h3>${fc(t, true)}</div>
+        <div class="box" id="high-box"><h3>${d ? "Daily summary high" : "High so far"}</h3><div class="big">${d ? deg(d.max) : deg(oh && oh.v, 1)}<small>${d ? esc(d.at) : oh && oh.at ? esc(clock(oh.at, c.tz)) : ""}</small></div>
           <div class="minis">${d && oh ? `<span>Station high so far <b>${deg(oh.v, 1)}</b></span>` : `<span>${c.station} · preliminary until the climate report</span>`}</div></div>
         <div class="box"><h3>Observed</h3><div class="big">${deg(state.now && state.now.currentF)}<small>now</small></div>
           <div class="minis">${state.six && state.six.value != null ? `<span>6-hour max <b>${deg(state.six.value)}</b></span>${state.six.time ? `<span>${esc(state.six.time)}</span>` : ""}` : `<span>${c.station} · ${esc(c.place)}</span>`}</div></div>
-        <div class="box"><h3>Tomorrow's latest forecast</h3>${fc(m, false)}<div class="trail" id="trail-tomorrow"></div></div>`;
+        <div class="box"><h3>Tomorrow's forecast</h3>${fc(m, false)}</div>`;
       renderTrails().catch(console.error);
     }
 
-    /* Every logged version of today's and tomorrow's forecast, with its time — as the classic page listed them */
+    /* Every logged version of today's forecast with its time, in one compact panel; and the official high once reported */
     async function renderTrails() {
-      const c = CITIES[city], logs = await loadLogs(), today = state.today;
-      const stamp = (t, target) => { const d = isoIn(c.tz, new Date(t)), hm = new Date(t).toLocaleTimeString("en-GB", { timeZone: c.tz, hour: "2-digit", minute: "2-digit" }); return d === today ? hm : `${new Date(t).toLocaleDateString("en-US", { timeZone: c.tz, weekday: "short" })} ${hm}`; };
-      const list = (pts) => { const out = []; let prev = null; for (const p of [...pts].sort((a, b) => a.t - b.t)) { if (prev === p.v) continue; out.push(p); prev = p.v; } return out; };
-      for (const [id, date] of [["trail-today", state.today], ["trail-tomorrow", state.tomorrow]]) {
-        const el = $(id); if (!el) continue;
-        const block = (name, pts) => { const l = list(pts || []); return l.length ? `<div><h4>${name} · ${l.length} version${l.length === 1 ? "" : "s"}</h4><ul>${l.slice(-8).map((p) => `<li><span>${esc(stamp(p.t))}</span><b>${Math.round(p.v)}°</b></li>`).join("")}</ul></div>` : ""; };
-        const html = block("NWS forecasts", logs.nws.fc[date]) + block("AccuWeather forecasts", logs.accu.fc[date]);
-        el.innerHTML = html ? html + `<button type="button" data-goto="changes" data-rev-go="${id === "trail-today" ? "today" : "tomorrow"}">See all changes →</button>` : "";
-      }
+      const c = CITIES[city], logs = await loadLogs(), today = state.today, v = dayView(today);
+      const stamp = (t) => { const d = isoIn(c.tz, new Date(t)), hm = new Date(t).toLocaleTimeString("en-GB", { timeZone: c.tz, hour: "2-digit", minute: "2-digit" }); return d === today ? hm : `${new Date(t).toLocaleDateString("en-US", { timeZone: c.tz, weekday: "short" })} ${hm}`; };
+      const uniq = (pts, tol) => { const out = []; let prev = null; for (const p of [...pts].sort((a, b) => a.t - b.t)) { if (prev != null && Math.abs(p.v - prev) < tol) continue; out.push(p); prev = p.v; } return out; };
+      const line = (pts, d1) => pts.slice(-7).map((p, i, a) => `<span>${esc(stamp(p.t))}</span><b${i === a.length - 1 ? ' class="cur"' : ""}>${deg(p.v, d1)}</b>`).join("<i>→</i>");
+      const nws = uniq(logs.nws.fc[today] || [], 0.01), accu = uniq(logs.accu.fc[today] || [], 0.01);
+      const model = v ? uniq([...v.rows].reverse().map((r) => ({ t: Date.parse(r.timestamp), v: Number(r.ml_f) })), 0.5) : [];
+      const rows = [["NWS", nws, 0], ["AccuWeather", accu, 0], ["Model", model, 1]].filter((r) => r[1].length);
+      const el = $("versions"); el.hidden = !rows.length;
+      const n = rows.reduce((s2, r) => s2 + Math.max(0, r[1].length - 1), 0);
+      el.innerHTML = `<div class="vhead"><h3>Today's forecasts · revised ${n} time${n === 1 ? "" : "s"}</h3><button type="button" data-goto="changes" data-rev-go="today">See all changes →</button></div>
+        <dl class="vers">${rows.map(([name, pts, d1]) => `<dt>${name}</dt><dd>${line(pts, d1)}</dd>`).join("")}</dl>`;
+      const off = logs.nws.actual[today], box = $("high-box");
+      if (off != null && box) box.innerHTML = `<h3>Official high</h3><div class="big">${deg(off)}<small>climate report</small></div><div class="minis"><span>This is the number Kalshi settles on</span></div>`;
     }
 
     /* 2 · prediction cards */
@@ -554,7 +568,8 @@
         const max = 1, n20 = Math.round(p[top] * 20);
         body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}</div>
           <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%)` : ""}</div>
-          <div class="dist" role="table" aria-label="Model probability and market price by bucket">
+${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const b = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return `<div class="sub" style="margin-top:-8px">Updated with today's station readings. At this hour it has picked the winning bucket <b>${pct(b.bucket_hit)}</b> of the time.</div>`; })()}
+                    <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
             ${buckets.map((b, i) => { const edge = has && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
               return `<div class="row${i === top ? " top" : ""}" role="row"><span class="lab">${esc(bucketShort(b))}</span>
@@ -787,6 +802,11 @@ const fin = w.production_ml_final;
           <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
             ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F.</div></div>`;
       }
+      const bh = (state.intra?.by_hour || []).filter((b) => [6, 8, 10, 12, 14, 16, 18, 20].includes(b.hour));
+      const clockH = (h) => h === 12 ? "Noon" : h < 12 ? `${h} AM` : `${h - 12} PM`;
+      $("byhour").hidden = !bh.length;
+      if (bh.length) $("byhour").innerHTML = `<h3>How sure it gets through the day</h3><div class="cap">Winning-bucket hit rate of the same-day model by hour (standard time), on ${state.intra.walk_forward_days} days it had not seen · the day-before call hits ${pct(bh[0].day_before_bucket_hit)}</div>
+        <div class="hours">${bh.map((b) => `<div><div class="col"><i style="height:${Math.round(b.bucket_hit * 110)}px"></i></div><b>${pct(b.bucket_hit)}</b><br>${clockH(b.hour)}</div>`).join("")}</div>`;
       const cal = state.meta?.calibration || [];
       $("calib").innerHTML = `<h3>Can you trust the percentages?</h3><div class="cap">What the model said vs. how often it won, on days it had not seen</div>` +
         (cal.length ? `<div class="calib">${cal.map((b) => `<div><div class="pair"><i class="s" style="height:${(b.said * 130).toFixed(0)}px"></i><i class="h" style="height:${(b.happened * 130).toFixed(0)}px"></i></div>Said <b>${pct(b.said)}</b><br>Won <b>${pct(b.happened)}</b><br><span class="muted">${b.n} days</span></div>`).join("")}</div>` : `<div class="muted">Published after the next nightly retrain.</div>`);
@@ -940,7 +960,6 @@ const fin = w.production_ml_final;
         return `<tr><td>${esc(fmtT(e.t))}</td><td style="text-align:left"><i class="src-dot" style="background:${e.col}"></i>${e.name}</td>
           <td class="${dl == null ? "muted" : dl > 0 ? "up" : "down"}">${dl == null ? "first forecast" : `${dl > 0 ? "▲ +" : "▼ −"}${Math.abs(dl).toFixed(d1)}°`}</td><td><b>${deg(e.to, d1)}</b></td>
           <td class="muted">${actual == null ? "—" : `${e.to - actual > 0 ? "+" : ""}${(e.to - actual).toFixed(d1)}°`}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Nothing logged for this day.</td></tr>`;
-      if (date === state.today) { const n = events.filter((e) => e.from != null).length; $("rev-link").innerHTML = `<b>Today's forecast has been revised ${n} time${n === 1 ? "" : "s"}.</b> NWS, AccuWeather and the model, every version kept.<span>See the changes →</span>`; }
     }
 
     const TABS = ["today", "changes", "why", "market", "record", "history"];
@@ -970,7 +989,6 @@ const fin = w.production_ml_final;
       renderFlip(); renderLive(); renderSources(); renderStations(); renderAtm(); renderRead();
       renderKalshi($("kalshi-today"), "today", state.today); renderKalshi($("kalshi-tomorrow"), "tomorrow", state.tomorrow);
       renderBoard(); renderChart(); renderRecent(); renderHow();
-      $("rev-link").innerHTML = `<b>Every version of the forecast is kept.</b> See how NWS, AccuWeather and the model changed.<span>See the changes →</span>`;
       renderChanges().catch(console.error);
       $("foot-gen").textContent = state.board?.generated ? `Track record through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";
     }

@@ -3961,7 +3961,44 @@ def _compute_ml_prediction(
                       f"caller holds the last-good prediction. No fabrication.")
                 return None
 
+            # ── SAME-DAY MODEL (2026-12) ─────────────────────────────────────
+            # On the target day itself, the station's own hourly reports and
+            # 6-hour maximums beat any forecast: walk-forward bucket hits go
+            # from ~40–47% (day-before) to ~55–65% by noon and 70%+ mid
+            # afternoon (intraday_model.py). It returns None for any other
+            # day, before 5 AM standard time, or with too few reports.
+            _intra = None
             if _cons is not None:
+                try:
+                    import intraday_model as _im
+                    _intra = _im.predict(_CITY_KEY, target_date_iso,
+                                         P=float(_cons["center"]), sd=_cons["spread_sd"])
+                except Exception as _intra_e:
+                    _intra = None
+                    try:
+                        _lst = _im.lst_now(_CITY_KEY)
+                        _same_day_late = (_im.load_bundle(_CITY_KEY) is not None
+                                          and _lst.date().isoformat() == target_date_iso
+                                          and _lst.hour >= 10)
+                    except Exception:
+                        _same_day_late = False
+                    if _same_day_late:
+                        # Mid-day without observations, answering with the
+                        # day-before number would throw away what the station
+                        # has already recorded. Hold the last good call.
+                        print(f"⏸️ Same-day observations unavailable ({_intra_e}) — abstaining "
+                              f"(return None) so the caller holds the last-good prediction.")
+                        return None
+                    print(f"   ⚠️ Same-day model skipped ({_intra_e}) — using the day-before model")
+
+            if _intra is not None:
+                v2_temp = float(_intra["center"])
+                active_version = _intra["version"]
+                print(f"   Center temp: {v2_temp:.1f}°F ({active_version} @ {_intra['hour_lst']:.1f}h LST: "
+                      f"day-before {_intra['day_before']} · observed max {_intra['obs_max']} · "
+                      f"now {_intra['obs_now']}{' · 6-hr max in' if _intra['has_6hr_max'] else ''})")
+
+            elif _cons is not None:
                 v2_temp = float(_cons["center"])
                 active_version = _cons["version"]
                 _cc = _cons["components"]
@@ -4124,7 +4161,14 @@ def _compute_ml_prediction(
             # SHAPE — skewed tails on cap-break / sea-breeze days that the
             # Gaussian-dampened classifier can't express.
             bucket_probs = None
-            if _cons is not None:
+            if _intra is not None and abs(v2_temp - _intra["center"]) < 0.05:
+                bucket_probs = [
+                    {"bucket": b, "probability": p}
+                    for b, p in sorted(_intra["bucket_probs_1f"].items(), key=lambda kv: -kv[1])
+                ]
+                print(f"   📊 Bucket probs: {active_version} walk-forward errors at this hour "
+                      f"({len(bucket_probs)} integer temps)")
+            if _cons is not None and not bucket_probs:
                 try:
                     # Re-centre on the FINAL point (the physical cap may have
                     # moved it) so the pick and the point cannot disagree.

@@ -133,6 +133,13 @@ jobs:
           python consensus_model.py --city nyc --update --train
           python consensus_model.py --city lax --update --train
 
+      # Same-day model: hourly station reports + 6-hour maximums + the
+      # day-before forecast curve. Needs the consensus backtest written above.
+      - name: Train same-day model (v17 intraday)
+        run: |
+          python intraday_model.py --city nyc --update --train
+          python intraday_model.py --city lax --update --train
+
       # Like-for-like scoreboard (production ledger vs NWS/AccuWeather d-1 vs
       # v17 backtest, same days, real Kalshi grid) → scoreboard.json, which
       # the dashboard reads.
@@ -145,7 +152,8 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add *.pkl *model_metadata*.json *coverage_report.json heating_windows.py \
                   *predictions_ledger.csv *consensus_history.csv *consensus_metadata.json \
-                  *consensus_backtest.csv *scoreboard.json 2>/dev/null || true
+                  *consensus_backtest.csv *scoreboard.json *intraday_history.csv \
+                  *intraday_metadata.json *forecast_curve.csv 2>/dev/null || true
           # Stage deletions of tracked .pkl/metadata when the airtight gate
           # skips a version (see train_models.py _gate_and_filter_for_version).
           git add -u '*.pkl' '*model_metadata*.json' 2>/dev/null || true

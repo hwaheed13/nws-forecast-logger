@@ -36,6 +36,24 @@ the bar — **the bar is the best free day-before forecast (usually AccuWeather)
   before (~29h); (2) same-day (D0) updates reuse the day-before model with
   fresher inputs — there is no dedicated intraday model yet.
 
+**SAME-DAY MODEL (2026-12-02) — `intraday_model.py`, version `v17_intraday`.**
+The day-before call is capped near 40–50% bucket hits by day-ahead forecast
+skill; no feature set changes that (tested: day-before cloud/solar/wind/dew/
+pressure forecasts added +0.01°F NYC / +0.03°F LAX, inside noise — NOT shipped).
+The real gain is on the day itself, from the station's own reports:
+- Inputs: day-before call P (out-of-sample), hourly METARs (precise T-group,
+  running max, heating rate, dew point, wind, sky), the station's exact
+  6-hour max reports (remark `1sTTT`), and the day-before hourly forecast
+  curve (`*forecast_curve.csv`, mean of 5 models) vs what is happening.
+- Target = official high − max(P, observed max); output floored at observed max.
+- Walk-forward bucket hit by local STANDARD hour — NYC: 8h 51%, noon 59%,
+  2pm 70%, 4pm 76%, 8pm 92%. LAX: noon 64%, 2pm 69%, 4pm 96%.
+- Days are local standard time (as the climate report defines them). A 6-hour
+  max report only counts when its whole window is inside the target day.
+- `prediction_writer` calls it after the consensus model for the current day;
+  after 10 AM, if observations cannot be fetched it ABSTAINS (holds last good).
+- History/train: `python intraday_model.py --city X --update --train` (nightly).
+
 **Kalshi structure rules (2026-12 fixes — do not regress):**
 - Bucket labels come from `strike_type`/`floor_strike`/`cap_strike`
   (`_kalshi_bucket_from_market`). Kalshi nulled `subtitle`; the title fallback
@@ -115,6 +133,8 @@ the bar — **the bar is the best free day-before forecast (usually AccuWeather)
 
 - `consensus_model.py` — v17, THE SERVED MODEL: history update, nightly train,
   walk-forward gate, live predict. Tests: `tests/test_consensus_model.py`.
+- `intraday_model.py` — same-day model on hourly station reports. Tests:
+  `tests/test_intraday_model.py`.
 - `train_models.py` — legacy v1 → v16 cascade (fallback only since 2026-12).
 - `prediction_writer.py` — inference. v16 inference path detects DIRECT vs RESIDUAL via `_v16_is_residual()` reading metadata.
 - `model_metadata_v16.json` — source of truth for which architecture is loaded.

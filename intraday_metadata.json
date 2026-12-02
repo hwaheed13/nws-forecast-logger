@@ -1,0 +1,197 @@
+{
+  "version": "v17_intraday",
+  "city": "nyc",
+  "trained_on": "2026-12-02T14:33:32.031755Z",
+  "design": "official high \u2212 max(day-before call, observed max so far), from hourly METARs and 6-hour max reports; floored at the observed max",
+  "n_training_rows": 15105,
+  "n_days": 795,
+  "train_end": "2026-12-01",
+  "features": [
+    "h",
+    "P",
+    "sd",
+    "mx",
+    "mxhr",
+    "has6",
+    "now",
+    "mx_P",
+    "now_P",
+    "r1",
+    "r3",
+    "drop",
+    "mn",
+    "dew",
+    "wspd",
+    "sky",
+    "wsin",
+    "wcos",
+    "mxh",
+    "s",
+    "c",
+    "fc_now",
+    "fc_rem",
+    "fc_max",
+    "fc_hmax",
+    "fc_cloud_rem",
+    "fc_sol_rem",
+    "obs_fc",
+    "rem_gain",
+    "proj_mx"
+  ],
+  "time_basis": "local standard time",
+  "walk_forward_days": 366,
+  "by_hour": [
+    {
+      "hour": 5,
+      "n": 366,
+      "mae": 1.302,
+      "bucket_hit": 0.466,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 6,
+      "n": 366,
+      "mae": 1.284,
+      "bucket_hit": 0.478,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 7,
+      "n": 366,
+      "mae": 1.221,
+      "bucket_hit": 0.482,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 8,
+      "n": 366,
+      "mae": 1.205,
+      "bucket_hit": 0.51,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 9,
+      "n": 366,
+      "mae": 1.174,
+      "bucket_hit": 0.512,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 10,
+      "n": 366,
+      "mae": 1.094,
+      "bucket_hit": 0.533,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 11,
+      "n": 366,
+      "mae": 1.017,
+      "bucket_hit": 0.555,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 12,
+      "n": 366,
+      "mae": 0.95,
+      "bucket_hit": 0.589,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 13,
+      "n": 366,
+      "mae": 0.759,
+      "bucket_hit": 0.667,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 14,
+      "n": 366,
+      "mae": 0.661,
+      "bucket_hit": 0.704,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 15,
+      "n": 366,
+      "mae": 0.569,
+      "bucket_hit": 0.743,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 16,
+      "n": 366,
+      "mae": 0.538,
+      "bucket_hit": 0.755,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 17,
+      "n": 366,
+      "mae": 0.535,
+      "bucket_hit": 0.751,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 18,
+      "n": 366,
+      "mae": 0.524,
+      "bucket_hit": 0.753,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 19,
+      "n": 366,
+      "mae": 0.244,
+      "bucket_hit": 0.914,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 20,
+      "n": 366,
+      "mae": 0.234,
+      "bucket_hit": 0.925,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 21,
+      "n": 366,
+      "mae": 0.209,
+      "bucket_hit": 0.936,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 22,
+      "n": 366,
+      "mae": 0.212,
+      "bucket_hit": 0.929,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    },
+    {
+      "hour": 23,
+      "n": 366,
+      "mae": 0.209,
+      "bucket_hit": 0.932,
+      "day_before_mae": 1.512,
+      "day_before_bucket_hit": 0.404
+    }
+  ]
+}

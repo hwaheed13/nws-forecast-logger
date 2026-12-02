@@ -1,0 +1,522 @@
+#!/usr/bin/env python3
+"""
+intraday_model.py — the same-day model: update the pick as real readings arrive.
+
+WHY THIS EXISTS (2026-12)
+  The day-before model (consensus_model.py) tops out near 40–50% bucket hits:
+  that is the limit of day-ahead forecast skill. The large, honest gain is on
+  the day itself, from the station's own hourly reports — which this project
+  has ~3 years of. Before this module the same-day number was the day-before
+  model re-run with fresher forecasts plus hand-written floors.
+
+WHAT IT DOES
+  For any hour of the target day it predicts the official high from:
+    - the day-before call P (out-of-sample, from consensus_model's walk-forward)
+    - the station's hourly METARs so far: precise temperature (T-group),
+      running max, heating rate, dew point, wind, sky cover, hour of the max
+    - the station's exact 6-hour maximum reports (remark group 1sTTT)
+  Target = official high − max(P, observed max so far); the result is floored
+  at the observed max (the official high cannot be lower than what the
+  station already recorded).
+
+  Probabilities come from the model's own walk-forward errors AT THAT HOUR, so
+  the distribution tightens through the day exactly as fast as it earned.
+
+HONESTY RULES
+  - Days are local STANDARD time, as the NWS climate report defines them.
+  - A 6-hour max report is used only when its whole window lies inside the
+    target day (the first report after midnight spans the previous evening).
+  - Every training row's P is out-of-sample. Metrics are walk-forward.
+  - Same parser for history and live (IEM ASOS feed) — no train/serve skew.
+
+Usage:
+    python intraday_model.py --city nyc --update --train
+    python intraday_model.py --city lax --predict 2026-12-02 --p 67.1
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import math
+import pickle
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+import pandas as pd
+
+from city_config import CITIES, get_city_config
+
+VERSION = "v17_intraday"
+# station id on IEM, fixed standard-time UTC offset (hours)
+STATIONS = {"nyc": ("NYC", -5), "lax": ("LAX", -8)}
+IEM_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
+HISTORY_START = date(2024, 1, 19)
+HOURS = list(range(5, 24))            # checkpoints (local standard hour)
+FEATURES = ["h", "P", "sd", "mx", "mxhr", "has6", "now", "mx_P", "now_P", "r1", "r3",
+            "drop", "mn", "dew", "wspd", "sky", "wsin", "wcos", "mxh", "s", "c",
+            # the day-before hourly forecast curve vs what is actually happening
+            "fc_now", "fc_rem", "fc_max", "fc_hmax", "fc_cloud_rem", "fc_sol_rem",
+            "obs_fc", "rem_gain", "proj_mx"]
+# Hourly forecast curve = mean of these models' day-before runs. Walk-forward
+# gain from adding it (NYC): 10 AM MAE 1.32 → 1.11, bucket hit 47% → 52%.
+CURVE_MODELS = ["gfs_global", "ecmwf_ifs025", "ncep_hrrr_conus", "icon_seamless", "ncep_nbm_conus"]
+CURVE_VARS = {"T": "temperature_2m", "C": "cloud_cover", "R": "shortwave_radiation"}
+PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+SKY = {"CLR": 0, "SKC": 0, "FEW": 1, "SCT": 2, "BKN": 3, "OVC": 4, "VV ": 4, "VV": 4}
+HALF_LIFE_DAYS = 365.0
+WF_DAYS = 365
+WF_REFIT = 14
+MIN_ROWS = 2000
+
+
+def _paths(city: str) -> dict:
+    p = get_city_config(city)["model_prefix"]
+    return {"history": Path(f"{p}intraday_history.csv"), "model": Path(f"{p}intraday_model.pkl"),
+            "meta": Path(f"{p}intraday_metadata.json"),
+            "curve": Path(f"{p}forecast_curve.csv"),
+            "cons_bt": Path(f"{p}consensus_backtest.csv"), "cons_hist": Path(f"{p}consensus_history.csv")}
+
+
+def lst_now(city: str) -> datetime:
+    """Current time in the city's local STANDARD time (naive)."""
+    return (datetime.now(timezone.utc) + timedelta(hours=STATIONS[city][1])).replace(tzinfo=None)
+
+
+# ───────────────────────── observations ─────────────────────────
+
+def _c10_to_f(sign: str, digits: str) -> float:
+    return ((-1 if sign == "1" else 1) * int(digits) / 10.0) * 9 / 5 + 32
+
+
+def parse_metar(metar) -> tuple[float, float]:
+    """(precise temperature °F from the T-group, 6-hour max °F from 1sTTT)."""
+    if not isinstance(metar, str) or " RMK " not in metar:
+        return (np.nan, np.nan)
+    rmk = " " + metar.split(" RMK ", 1)[1] + " "
+    t = re.search(r"\sT([01])(\d{3})[01]\d{3}\s", rmk)
+    m = re.search(r"\s1([01])(\d{3})\s", rmk)
+    return (_c10_to_f(*t.groups()) if t else np.nan, _c10_to_f(*m.groups()) if m else np.nan)
+
+
+def fetch_obs(city: str, start: date, end: date, tries: int = 5) -> pd.DataFrame:
+    """Hourly + special METARs in local standard time from the IEM ASOS feed."""
+    st, off = STATIONS[city]
+    tz = f"Etc/GMT{'+' if off < 0 else '-'}{abs(off)}"       # POSIX sign convention
+    q = [("station", st)] + [("data", v) for v in ("tmpf", "dwpf", "sknt", "drct", "skyc1", "metar")] + [
+        ("year1", start.year), ("month1", start.month), ("day1", start.day),
+        ("year2", end.year), ("month2", end.month), ("day2", end.day),
+        ("tz", tz), ("format", "onlycomma"), ("latlon", "no"), ("missing", "M"),
+        ("trace", "T"), ("report_type", 3), ("report_type", 4)]
+    url = f"{IEM_URL}?{urllib.parse.urlencode(q)}"
+    text, last = "", None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "forecast-logger"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                text = r.read().decode("utf-8", "replace")
+            if text.startswith("station"):
+                break
+            last = text[:80]
+        except Exception as e:                      # rate limit / transient
+            last = e
+        time.sleep(20 * (i + 1))
+    if not text.startswith("station"):
+        raise RuntimeError(f"IEM ASOS fetch failed for {st}: {last}")
+    o = pd.read_csv(io.StringIO(text), na_values="M")
+    o["t"] = pd.to_datetime(o["valid"])
+    for c in ("tmpf", "dwpf", "sknt", "drct"):
+        o[c] = pd.to_numeric(o[c], errors="coerce")
+    parsed = o["metar"].map(parse_metar)
+    o["tmpf"] = pd.Series([p[0] for p in parsed], index=o.index).fillna(o["tmpf"])
+    o["mx6"] = [p[1] for p in parsed]
+    o["sky"] = o["skyc1"].map(lambda v: SKY.get(str(v).strip(), np.nan))
+    o = o.dropna(subset=["tmpf"]).drop_duplicates("t").sort_values("t")
+    o["date"] = o["t"].dt.normalize()
+    o["hr"] = o["t"].dt.hour + o["t"].dt.minute / 60.0
+    return o[["t", "date", "hr", "tmpf", "dwpf", "sknt", "drct", "sky", "mx6"]]
+
+
+def _lst_tz(city: str) -> str:
+    off = STATIONS[city][1]
+    return f"Etc/GMT{'+' if off < 0 else '-'}{abs(off)}"       # POSIX sign convention
+
+
+def fetch_curve(city: str, start: date, end: date, live: bool = False) -> pd.DataFrame:
+    """Hourly forecast curve per day in local standard time: T0..T23 (°F),
+    C0..C23 (cloud %), R0..R23 (W/m²), each the mean across CURVE_MODELS.
+    History uses the day-before runs; live uses the current runs."""
+    cfg = get_city_config(city)
+    sfx = "" if live else "_previous_day1"
+    frames, cur = [], start
+    while cur <= end:
+        stop = min(cur + timedelta(days=44), end)
+        q = urllib.parse.urlencode({
+            "latitude": cfg["open_meteo_lat"], "longitude": cfg["open_meteo_lon"],
+            "start_date": cur.isoformat(), "end_date": stop.isoformat(),
+            "hourly": ",".join(v + sfx for v in CURVE_VARS.values()),
+            "models": ",".join(CURVE_MODELS), "temperature_unit": "fahrenheit",
+            "timezone": _lst_tz(city),
+        })
+        url = f"{FORECAST_URL if live else PREVIOUS_RUNS_URL}?{q}"
+        data, last = None, None
+        for i in range(3 if live else 8):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"Accept": "application/json"}),
+                                            timeout=30 if live else 120) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                break
+            except Exception as e:
+                last = e
+                time.sleep(3 if live else min(60, 10 * (i + 1)))
+        if data is None or "hourly" not in data:
+            raise RuntimeError(f"Open-Meteo curve fetch failed: {last or (data or {}).get('reason')}")
+        h = pd.DataFrame(data["hourly"])
+        t = pd.to_datetime(h["time"])
+        out = pd.DataFrame({"date": t.dt.normalize(), "hr": t.dt.hour})
+        for k, v in CURVE_VARS.items():
+            cols = [c for c in h.columns if c.startswith(f"{v}{sfx}_")]
+            out[k] = h[cols].mean(axis=1) if cols else np.nan
+        frames.append(out)
+        cur = stop + timedelta(days=1)
+        if cur <= end:
+            time.sleep(4)
+    long = pd.concat(frames)
+    wide = long.pivot_table(index="date", columns="hr", values=list(CURVE_VARS), aggfunc="mean")
+    wide.columns = [f"{k}{int(hr)}" for k, hr in wide.columns]
+    return wide.round(1)
+
+
+def curve_features(row: Optional[pd.Series], h: float) -> dict:
+    """What the day-before forecast expects for the rest of the day."""
+    nan = {"fc_now": np.nan, "fc_rem": np.nan, "fc_max": np.nan, "fc_hmax": np.nan,
+           "fc_cloud_rem": np.nan, "fc_sol_rem": np.nan}
+    if row is None:
+        return nan
+    hh = int(h)
+    T = pd.Series({k: row.get(f"T{k}", np.nan) for k in range(24)}, dtype=float)
+    if T.notna().sum() < 20:
+        return nan
+    rem = T[T.index >= hh]
+    C = [row.get(f"C{k}", np.nan) for k in range(hh, 24)]
+    R = [row.get(f"R{k}", np.nan) for k in range(hh, 24)]
+    return {"fc_now": float(T.get(hh, np.nan)), "fc_rem": float(rem.max()), "fc_max": float(T.max()),
+            "fc_hmax": float(T.idxmax()), "fc_cloud_rem": float(np.nanmean(C)) if np.isfinite(C).any() else np.nan,
+            "fc_sol_rem": float(np.nansum(R)) if np.isfinite(R).any() else np.nan}
+
+
+def day_features(g: pd.DataFrame, h: float, P: float, sd: float, doy: int,
+                 curve: Optional[pd.Series] = None) -> Optional[dict]:
+    """Features from one day's observations up to local-standard hour h."""
+    a = g[g["hr"] <= h]
+    if len(a) < max(3, h * 0.6):                   # too many missing reports
+        return None
+    last = a.iloc[-1]
+
+    def at(hh: float) -> float:
+        b = a[a["hr"] <= hh]
+        return float(b["tmpf"].iloc[-1]) if len(b) else np.nan
+
+    # A 6-hour max report covers the previous six hours: only use it when the
+    # whole window is inside this day.
+    six = a.loc[a["hr"] >= 6.0, "mx6"].max()
+    mxhr = float(a["tmpf"].max())
+    mx = max(mxhr, float(six)) if pd.notna(six) else mxhr
+    drct = last["drct"]
+    fc = curve_features(curve, h)
+    now_f = float(last["tmpf"])
+    rem_gain = fc["fc_rem"] - fc["fc_now"]
+    fc.update({"obs_fc": now_f - fc["fc_now"], "rem_gain": rem_gain,
+               "proj_mx": max(now_f + rem_gain, mx) - max(P, mx) if pd.notna(rem_gain) else np.nan})
+    return {
+        **fc,
+        "h": float(h), "P": float(P), "sd": float(sd) if pd.notna(sd) else np.nan,
+        "mx": mx, "mxhr": mxhr, "has6": float(pd.notna(six)), "now": float(last["tmpf"]),
+        "mx_P": mx - P, "now_P": float(last["tmpf"]) - P,
+        "r1": float(last["tmpf"]) - at(h - 1), "r3": float(last["tmpf"]) - at(h - 3),
+        "drop": mx - float(last["tmpf"]), "mn": float(a["tmpf"].min()),
+        "dew": float(last["dwpf"]) if pd.notna(last["dwpf"]) else np.nan,
+        "wspd": float(last["sknt"]) if pd.notna(last["sknt"]) else np.nan,
+        "sky": float(last["sky"]) if pd.notna(last["sky"]) else np.nan,
+        "wsin": math.sin(math.radians(drct)) if pd.notna(drct) else np.nan,
+        "wcos": math.cos(math.radians(drct)) if pd.notna(drct) else np.nan,
+        "mxh": float(a.loc[a["tmpf"].idxmax(), "hr"]),
+        "s": math.sin(2 * math.pi * doy / 365.25), "c": math.cos(2 * math.pi * doy / 365.25),
+    }
+
+
+# ───────────────────────── history ─────────────────────────
+
+def _day_table(city: str, seed_csv: Optional[str] = None) -> pd.DataFrame:
+    """date → (P out-of-sample, spread, official high)."""
+    paths = _paths(city)
+    frames = []
+    if seed_csv and Path(seed_csv).exists():       # long walk-forward, one-off backfill
+        s = pd.read_csv(seed_csv, index_col=0, parse_dates=True)
+        frames.append(pd.DataFrame({"P": s["stack"].fillna(s["gbm"]), "sd": s["spread_sd"], "actual": s["actual"]}))
+    if paths["cons_bt"].exists():                  # nightly walk-forward
+        b = pd.read_csv(paths["cons_bt"], index_col=0, parse_dates=True)
+        frames.append(pd.DataFrame({"P": b["stack"], "sd": b["spread_sd"], "actual": b["actual"]}))
+    if not frames:
+        return pd.DataFrame(columns=["P", "sd", "actual"])
+    t = pd.concat(frames)
+    t = t[~t.index.duplicated(keep="last")].sort_index()
+    if paths["cons_hist"].exists():                # freshest official highs
+        h = pd.read_csv(paths["cons_hist"], index_col="date", parse_dates=True)
+        t["actual"] = h["actual"].reindex(t.index).combine_first(t["actual"])
+    return t.dropna(subset=["P", "actual"])
+
+
+def update_curves(city: str, start: date, end: date) -> pd.DataFrame:
+    """Extend {prefix}forecast_curve.csv with day-before hourly curves."""
+    path = _paths(city)["curve"]
+    have = pd.read_csv(path, index_col="date", parse_dates=True) if path.exists() else pd.DataFrame()
+    need_from = start if have.empty else max(start, (have.index.max() - pd.Timedelta(days=3)).date())
+    if have.empty or need_from <= end:
+        try:
+            new = fetch_curve(city, need_from, end + timedelta(days=1))
+            have = pd.concat([have[~have.index.isin(new.index)], new]).sort_index() if len(have) else new
+            have.to_csv(path, index_label="date")
+        except Exception as e:
+            print(f"⚠️ [{city}] forecast-curve fetch failed ({e}) — curve features left blank for new days")
+    return have
+
+
+def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = None) -> pd.DataFrame:
+    """Create / extend {prefix}intraday_history.csv (one row per day × hour)."""
+    paths = _paths(city)
+    days = _day_table(city, seed_csv)
+    if days.empty:
+        raise RuntimeError(f"[{city}] no day-before predictions to build on — train consensus_model first")
+    if paths["history"].exists():
+        hist = pd.read_csv(paths["history"], parse_dates=["date"])
+        start = (hist["date"].max() - pd.Timedelta(days=refresh_days)).date()
+    else:
+        hist, start = pd.DataFrame(), HISTORY_START
+    start = max(start, days.index.min().date())
+    end = lst_now(city).date()
+    try:
+        obs = fetch_obs(city, start, end + timedelta(days=1))
+    except Exception as e:
+        print(f"⚠️ [{city}] observation fetch failed ({e}) — keeping existing intraday history")
+        return hist
+    curves = update_curves(city, start, end)
+    rows = []
+    for d, g in obs.groupby("date"):
+        if d not in days.index:
+            continue
+        P, sd, actual = days.loc[d, ["P", "sd", "actual"]]
+        crow = curves.loc[d] if d in curves.index else None
+        for h in HOURS:
+            f = day_features(g, h, P, sd, d.dayofyear, crow)
+            if f:
+                rows.append({"date": d, "actual": float(actual), **f})
+    new = pd.DataFrame(rows)
+    if len(hist) and len(new):
+        hist = hist[~hist["date"].isin(new["date"].unique())]
+    out = pd.concat([hist, new]).sort_values(["date", "h"]) if len(new) else hist
+    out.round(2).to_csv(paths["history"], index=False)
+    print(f"✅ [{city}] {paths['history']}: {out['date'].nunique()} days × hours = {len(out)} rows, "
+          f"{out['date'].min().date()} → {out['date'].max().date()}")
+    return out
+
+
+# ───────────────────────── model ─────────────────────────
+
+def _fit(tr: pd.DataFrame):
+    from sklearn.ensemble import HistGradientBoostingRegressor
+    w = np.exp(-(tr["date"].max() - tr["date"]).dt.days / HALF_LIFE_DAYS)
+    return HistGradientBoostingRegressor(
+        loss="absolute_error", max_iter=300, learning_rate=0.05, max_depth=4,
+        min_samples_leaf=25, l2_regularization=1.0, random_state=0,
+    ).fit(tr[FEATURES], tr["actual"] - np.maximum(tr["P"], tr["mx"]), sample_weight=w)
+
+
+def _apply(model, X: pd.DataFrame) -> np.ndarray:
+    base = np.maximum(X["P"], X["mx"]).values
+    return np.maximum(base + model.predict(X[FEATURES]), X["mx"].values)
+
+
+def _hit(pred: np.ndarray, actual: np.ndarray) -> float:
+    p = np.floor(pred + 0.5)
+    return float(np.mean([(p - k) // 2 == (actual - k) // 2 for k in (0, 1)]))
+
+
+def walk_forward(D: pd.DataFrame, days: int = WF_DAYS, refit: int = WF_REFIT) -> pd.DataFrame:
+    dates = np.sort(D["date"].unique())
+    test = dates[dates >= dates.max() - np.timedelta64(days, "D")]
+    pred = pd.Series(index=D.index, dtype=float)
+    model = None
+    for i, t in enumerate(test):
+        if model is None or i % refit == 0:
+            tr = D[D["date"] < t - np.timedelta64(1, "D")]
+            if len(tr) >= MIN_ROWS:
+                model = _fit(tr)
+        if model is None:
+            continue
+        te = D[D["date"] == t]
+        pred[te.index] = _apply(model, te)
+    T = D[pred.notna()].copy()
+    T["pred"] = pred.dropna()
+    return T
+
+
+def train(city: str) -> Optional[dict]:
+    paths = _paths(city)
+    if not paths["history"].exists():
+        print(f"⚠️ [{city}] no intraday history — run with --update first")
+        return None
+    D = pd.read_csv(paths["history"], parse_dates=["date"])
+    if len(D) < MIN_ROWS:
+        print(f"⚠️ [{city}] only {len(D)} intraday rows — need {MIN_ROWS}")
+        return None
+    age = (pd.Timestamp(lst_now(city).date()) - D["date"].max()).days
+    if age > 5:
+        print(f"❌ [{city}] newest intraday day is {age} days old — observation feed is "
+              f"broken; refusing to train on stale data.")
+        return None
+    T = walk_forward(D)
+    if T.empty:
+        return None
+    by_hour, resid = [], {}
+    for h in HOURS:
+        x = T[T["h"] == h]
+        if len(x) < 60:
+            continue
+        r = (x["actual"] - x["pred"]).values
+        resid[h] = np.sort(r - np.median(r)).round(2).tolist()
+        by_hour.append({
+            "hour": h, "n": int(len(x)),
+            "mae": round(float(np.abs(x["pred"] - x["actual"]).mean()), 3),
+            "bucket_hit": round(_hit(x["pred"].values, x["actual"].values), 3),
+            "day_before_mae": round(float(np.abs(x["P"] - x["actual"]).mean()), 3),
+            "day_before_bucket_hit": round(_hit(x["P"].values, x["actual"].values), 3),
+        })
+    model = _fit(D)
+    bundle = {"version": VERSION, "city": city, "model": model, "resid": resid,
+              "trained_on": datetime.utcnow().isoformat() + "Z"}
+    with paths["model"].open("wb") as f:
+        pickle.dump(bundle, f)
+    meta = {
+        "version": VERSION, "city": city, "trained_on": bundle["trained_on"],
+        "design": "official high − max(day-before call, observed max so far), from hourly METARs "
+                  "and 6-hour max reports; floored at the observed max",
+        "n_training_rows": int(len(D)), "n_days": int(D["date"].nunique()),
+        "train_end": D["date"].max().strftime("%Y-%m-%d"),
+        "features": FEATURES, "time_basis": "local standard time",
+        "walk_forward_days": int(T["date"].nunique()), "by_hour": by_hour,
+    }
+    paths["meta"].write_text(json.dumps(meta, indent=2))
+    pick = {b["hour"]: b for b in by_hour}
+    show = " | ".join(f"{h}h {pick[h]['bucket_hit']:.0%} (MAE {pick[h]['mae']:.2f})" for h in (8, 12, 14, 16, 20) if h in pick)
+    print(f"✅ [{city}] {VERSION}: {len(D)} rows / {meta['n_days']} days | walk-forward bucket hit by hour: {show} "
+          f"| day-before {by_hour[0]['day_before_bucket_hit']:.0%}")
+    return meta
+
+
+# ───────────────────────── inference ─────────────────────────
+
+_CACHE: dict[str, dict] = {}
+
+
+def load_bundle(city: str) -> Optional[dict]:
+    if city not in _CACHE:
+        p = _paths(city)["model"]
+        if not p.exists():
+            return None
+        with p.open("rb") as f:
+            b = pickle.load(f)
+        if b.get("version") != VERSION:
+            return None
+        _CACHE[city] = b
+    return _CACHE[city]
+
+
+def int_probs(resid: list[float], center: float, floor_f: float, width: int = 10) -> dict[int, float]:
+    """P(official high == T) from this hour's walk-forward errors, floored at the observed max."""
+    z = np.asarray(resid, dtype=float)
+    bw = 0.25
+
+    def cdf(x: float) -> float:
+        u = (x - center - z) / bw
+        return float(np.mean(0.5 * (1.0 + np.vectorize(math.erf)(u / math.sqrt(2)))))
+
+    c = int(math.floor(center + 0.5))
+    lo = int(math.floor(floor_f + 0.5)) - 1        # the report rounds; allow one degree of slack
+    p = {t: cdf(t + 0.5) - cdf(t - 0.5) for t in range(c - width, c + width + 1) if t >= lo}
+    tot = sum(p.values()) or 1.0
+    p = {t: v / tot for t, v in p.items() if v / tot > 5e-4}
+    tot = sum(p.values()) or 1.0
+    return {t: v / tot for t, v in p.items()}
+
+
+def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = None,
+            obs: Optional[pd.DataFrame] = None) -> Optional[dict]:
+    """Same-day point + distribution. None when it should not speak:
+    no bundle, not the current standard-time day, before 5 AM, or too few reports."""
+    bundle = load_bundle(city)
+    if bundle is None:
+        return None
+    now = lst_now(city)
+    target = date.fromisoformat(target_date_iso)
+    if target != now.date():
+        return None
+    h = now.hour + now.minute / 60.0
+    if h < HOURS[0]:
+        return None
+    if obs is None:
+        obs = fetch_obs(city, target, target + timedelta(days=1), tries=2)
+    g = obs[obs["date"] == pd.Timestamp(target)]
+    crow = None
+    try:                                           # optional: the model tolerates a missing curve
+        cv = fetch_curve(city, target, target, live=True)
+        crow = cv.loc[pd.Timestamp(target)] if pd.Timestamp(target) in cv.index else None
+    except Exception as e:
+        print(f"   ⚠️ forecast curve unavailable ({e}) — same-day model runs on observations only")
+    f = day_features(g, h, float(P), sd if sd is not None else np.nan, target.timetuple().tm_yday, crow) if len(g) else None
+    if f is None:
+        return None
+    X = pd.DataFrame([f])
+    center = float(_apply(bundle["model"], X)[0])
+    if not (min(P, f["mn"]) - 3 <= center <= max(P, f["mx"]) + 12):   # wiring circuit-breaker
+        print(f"🚨 intraday sanity: {center:.1f} vs P={P:.1f}, obs max={f['mx']:.1f} — refusing to serve")
+        return None
+    hours = sorted(bundle["resid"])
+    hk = min(hours, key=lambda k: abs(int(k) - h))
+    probs = int_probs(bundle["resid"][hk], center, f["mx"])
+    return {
+        "center": round(center, 1), "version": VERSION, "hour_lst": round(h, 2),
+        "obs_max": round(f["mx"], 1), "obs_now": round(f["now"], 1), "has_6hr_max": bool(f["has6"]),
+        "day_before": round(float(P), 1),
+        "bucket_probs_1f": {f"{t}-{t + 1}": round(p, 4) for t, p in probs.items()},
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--city", default="nyc", choices=list(CITIES))
+    ap.add_argument("--update", action="store_true")
+    ap.add_argument("--seed", help="long walk-forward CSV for a one-off backfill")
+    ap.add_argument("--train", action="store_true")
+    ap.add_argument("--predict", metavar="YYYY-MM-DD")
+    ap.add_argument("--p", type=float, help="day-before call for --predict")
+    args = ap.parse_args()
+    if args.update:
+        update_history(args.city, seed_csv=args.seed)
+    if args.train and train(args.city) is None:
+        return 1
+    if args.predict:
+        print(json.dumps(predict(args.city, args.predict, args.p), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
