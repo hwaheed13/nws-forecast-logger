@@ -568,7 +568,7 @@
         const max = 1, n20 = Math.round(p[top] * 20);
         body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}</div>
           <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%)` : ""}</div>
-${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const b = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return `<div class="sub" style="margin-top:-8px">Updated with today's station readings. At this hour it has picked the winning bucket <b>${pct(b.bucket_hit)}</b> of the time.</div>`; })()}
+${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const b = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return b.open_bucket_hit == null ? "" : `<div class="sub" style="margin-top:-8px">Updated with today's station readings. At this hour, with the high still to come, it has been right <b>${pct(b.open_bucket_hit)}</b> of the time.</div>`; })()}
                     <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
             ${buckets.map((b, i) => { const edge = has && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
@@ -802,11 +802,14 @@ const fin = w.production_ml_final;
           <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
             ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F.</div></div>`;
       }
-      const bh = (state.intra?.by_hour || []).filter((b) => [6, 8, 10, 12, 14, 16, 18, 20].includes(b.hour));
+      // Only hours and days where the official high was NOT yet visible in the station data:
+      // once it is on the thermometer, being "right" is not a prediction.
+      const bh = (state.intra?.by_hour || []).filter((b) => b.open_bucket_hit != null && b.open_share >= 0.3 && b.hour >= 6 && b.hour % 2 === 0 || [13, 15].includes(b.hour) && b.open_bucket_hit != null && b.open_share >= 0.3);
       const clockH = (h) => h === 12 ? "Noon" : h < 12 ? `${h} AM` : `${h - 12} PM`;
       $("byhour").hidden = !bh.length;
-      if (bh.length) $("byhour").innerHTML = `<h3>How sure it gets through the day</h3><div class="cap">Winning-bucket hit rate of the same-day model by hour (standard time), on ${state.intra.walk_forward_days} days it had not seen · the day-before call hits ${pct(bh[0].day_before_bucket_hit)}</div>
-        <div class="hours">${bh.map((b) => `<div><div class="col"><i style="height:${Math.round(b.bucket_hit * 110)}px"></i></div><b>${pct(b.bucket_hit)}</b><br>${clockH(b.hour)}</div>`).join("")}</div>`;
+      if (bh.length) $("byhour").innerHTML = `<h3>How early is it right?</h3><div class="cap">Winning-bucket hit rate while the high is still to come — only days where it was not yet showing in the station data at that hour (standard time)</div>
+        <div class="hours">${bh.map((b) => `<div><div class="col" style="gap:5px"><i style="height:${Math.round(b.open_day_before_bucket_hit * 110)}px;background:var(--line-2)" title="day-before call"></i><i style="height:${Math.round(b.open_bucket_hit * 110)}px" title="same-day model"></i></div><b>${pct(b.open_bucket_hit)}</b> <span class="muted">vs ${pct(b.open_day_before_bucket_hit)}</span><br>${clockH(b.hour)}<br><span class="muted">${pct(b.open_share)} of days open</span></div>`).join("")}</div>
+        <div class="legend"><span><i class="lm"></i>Same-day model</span><span><i class="lm" style="background:var(--line-2)"></i>Day-before call on the same days</span></div>`;
       const cal = state.meta?.calibration || [];
       $("calib").innerHTML = `<h3>Can you trust the percentages?</h3><div class="cap">What the model said vs. how often it won, on days it had not seen</div>` +
         (cal.length ? `<div class="calib">${cal.map((b) => `<div><div class="pair"><i class="s" style="height:${(b.said * 130).toFixed(0)}px"></i><i class="h" style="height:${(b.happened * 130).toFixed(0)}px"></i></div>Said <b>${pct(b.said)}</b><br>Won <b>${pct(b.happened)}</b><br><span class="muted">${b.n} days</span></div>`).join("")}</div>` : `<div class="muted">Published after the next nightly retrain.</div>`);

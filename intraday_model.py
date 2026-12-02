@@ -393,7 +393,17 @@ def train(city: str) -> Optional[dict]:
             continue
         r = (x["actual"] - x["pred"]).values
         resid[h] = np.sort(r - np.median(r)).round(2).tolist()
+        # The honest question is not "is it right at 8 PM" — by then the high
+        # is usually already on the thermometer. Split out the days where the
+        # high had NOT been reached yet at this hour: that is real prediction.
+        open_ = x[x["mx"] < x["actual"] - 0.5]
         by_hour.append({
+            "open_share": round(float(len(open_) / len(x)), 3),
+            "open_n": int(len(open_)),
+            "open_bucket_hit": (round(_hit(open_["pred"].values, open_["actual"].values), 3)
+                                if len(open_) >= 30 else None),
+            "open_day_before_bucket_hit": (round(_hit(open_["P"].values, open_["actual"].values), 3)
+                                           if len(open_) >= 30 else None),
             "hour": h, "n": int(len(x)),
             "mae": round(float(np.abs(x["pred"] - x["actual"]).mean()), 3),
             "bucket_hit": round(_hit(x["pred"].values, x["actual"].values), 3),
