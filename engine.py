@@ -11,18 +11,23 @@ WHY THIS EXISTS (2026-12)
   and the published pick should be too, so that what is published is exactly
   what was measured in the walk-forward tests.
 
-STATUS: SHADOW MODE
-  This runs beside prediction_writer on every cycle and appends one row per
-  city/day to {prefix}engine_log.csv. It does not write to Supabase and the
-  dashboard does not read it yet. Once its log has matched or beaten the
-  production ledger for a week (compare with `python engine.py --compare`),
-  it takes over the write and prediction_writer is retired.
+STATUS: AUTHORITATIVE (2026-12-02)
+  With --publish the engine writes the published call. It runs after
+  prediction_writer in every workflow and overwrites the decision fields, so
+  the legacy holds/floors/caps can no longer change what the models said. If
+  the legacy writer produced no row, the engine creates one. A year of replay
+  (273 / 268 days) and live cycle-by-cycle parity justified the switch.
 
-  The log is also the tamper-evident public record: append-only, committed to
-  git by the workflow, one timestamped row per call.
+  prediction_writer still runs for ONE job: collecting the station snapshot
+  (atm_snapshot) shown on the Why tab, and scoring. When that collector is
+  ported here, prediction_writer.py can be deleted.
+
+  Every call is also appended to {prefix}engine_log.csv — the append-only,
+  git-committed public record.
 
 Usage:
-    python engine.py --city nyc            # predict today + tomorrow, append to the log
+    python engine.py --publish             # both cities: predict, log, publish
+    python engine.py --city nyc            # predict today + tomorrow, append to the log only
     python engine.py --city nyc --dry-run  # print, write nothing
     python engine.py --compare             # engine log vs production ledger vs actuals
 """
@@ -32,12 +37,16 @@ import argparse
 import csv
 import json
 import math
+import os
 import re
 import sys
+import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 import consensus_model
 import intraday_model
@@ -140,7 +149,8 @@ def predict_day(city: str, target_date: str, is_today: bool) -> Optional[dict]:
             intra = None
         if intra is not None:
             best, lead = intra, "same_day"
-    row = {"city": city, "target_date": target_date, "lead": lead, "version": best["version"],
+    row = {"bucket_probs_1f": best["bucket_probs_1f"],
+           "city": city, "target_date": target_date, "lead": lead, "version": best["version"],
            "point_f": best["center"], "nws": nws, "accuweather": accu,
            "obs_max": best.get("obs_max"), "n_models": cons["n_models"]}
 
@@ -167,6 +177,73 @@ def predict_day(city: str, target_date: str, is_today: bool) -> Optional[dict]:
     return row
 
 
+# ───────────────────────── publish (the dashboard reads this) ─────────────────────────
+
+def _sb(method: str, query: str, body: dict, prefer: str) -> list:
+    url, key = os.environ.get("SUPABASE_URL", "").rstrip("/"), os.environ.get("SUPABASE_SERVICE_ROLE", "")
+    if not url or not key:
+        raise RuntimeError("SUPABASE_URL / SUPABASE_SERVICE_ROLE not set")
+    req = urllib.request.Request(
+        f"{url}/rest/v1/prediction_logs{query}", data=json.dumps(body).encode("utf-8"), method=method,
+        headers={"Content-Type": "application/json", "apikey": key,
+                 "Authorization": f"Bearer {key}", "Prefer": prefer})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            text = r.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"supabase {e.code}: {e.read().decode('utf-8', 'ignore')[:300]}") from e
+    return json.loads(text) if text.strip() else []
+
+
+def publish(row: dict) -> str:
+    """Make this call the published one.
+
+    The row key is the legacy writer's ({city}:bcp_v1:{date}:{3-hour bucket}),
+    so there is exactly one row per bucket whoever wrote it. If the legacy
+    writer already created the row this cycle (it still collects the station
+    snapshot shown on the Why tab), only the DECISION fields are overwritten —
+    the engine has the final say and none of the legacy holds, floors or caps
+    can change what the models said. If the row does not exist, the engine
+    creates it, so the dashboard keeps updating without the legacy writer.
+    """
+    city, target = row["city"], row["target_date"]
+    tz = ZoneInfo(get_city_config(city)["timezone"])
+    now = datetime.now(tz)
+    bucket_hour = (now.hour // 3) * 3
+    key = f"{city}:bcp_v1:{target}:{bucket_hour:02d}"
+    today = row["lead"] == "same_day" or target == now.date().isoformat()
+    point = float(row["point_f"])
+    t = round_half_up(point)
+    probs = row.get("bucket_probs_1f") or {}
+    pick = row.get("pick") or f"{t}-{t + 1}"                 # market not listed → 1°F label
+    decision = {
+        "ml_f": point, "prediction_value": point,
+        "ml_bucket": pick,
+        "ml_confidence": row.get("pick_prob") if row.get("pick") else probs.get(f"{t}-{t + 1}", 0.0),
+        "ml_bucket_probs": probs, "ml_version": row["version"],
+        "model_name": row["version"], "version": row["version"],
+        "ml_bucket_2": row.get("runner_up"), "ml_bucket_2_prob": row.get("runner_up_prob"),
+        "timestamp": now.isoformat(), "timestamp_et": now.isoformat(),
+    }
+    if row.get("nws") is not None:
+        decision["nws_d0" if today else "nws_d1"] = row["nws"]
+    if row.get("accuweather") is not None:
+        decision["accuweather"] = row["accuweather"]
+    updated = _sb("PATCH", f"?idempotency_key=eq.{urllib.parse.quote(key)}", decision, "return=representation")
+    if updated:
+        return "updated"
+    full = {
+        **decision, "idempotency_key": key, "city": city, "target_date": target,
+        "lead_used": "today_for_today" if today else "today_for_tomorrow",
+        "snapshot_hour": bucket_hour, "source_card": "engine",
+        "recommendation": "engine — legacy writer produced no row this cycle",
+    }
+    if row.get("prices"):
+        full["kalshi_market_snapshot"] = row["prices"]
+    _sb("POST", "?on_conflict=idempotency_key", full, "resolution=merge-duplicates,return=minimal")
+    return "created"
+
+
 # ───────────────────────── record ─────────────────────────
 
 def log_path(city: str) -> Path:
@@ -184,7 +261,7 @@ def append(city: str, rows: list[dict]) -> None:
             w.writerow({c: ("" if r.get(c) is None else r.get(c)) for c in LOG_COLS})
 
 
-def run(city: str, dry_run: bool = False) -> list[dict]:
+def run(city: str, dry_run: bool = False, publish_rows: bool = False) -> list[dict]:
     today = intraday_model.lst_now(city).date()          # the climate-report day
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows = []
@@ -204,6 +281,12 @@ def run(city: str, dry_run: bool = False) -> list[dict]:
               + (f" ({r['pick_prob']:.0%}" + (f" vs {r['market_price_of_pick']:.0%} market" if r.get("market_price_of_pick") is not None else "") + ")" if r.get("pick") else ""))
     if rows and not dry_run:
         append(city, rows)
+        if publish_rows:
+            for r in rows:
+                try:
+                    print(f"📤 [{city}] {r['target_date']}: {publish(r)} in prediction_logs")
+                except Exception as e:           # the legacy writer's row stays in place
+                    print(f"::warning::[{city}] {r['target_date']} publish failed: {e}")
     return rows
 
 
@@ -244,12 +327,14 @@ def main() -> int:
     ap.add_argument("--city", choices=list(CITIES))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--compare", action="store_true")
+    ap.add_argument("--publish", action="store_true",
+                    help="also write the call to Supabase prediction_logs (what the dashboard reads)")
     args = ap.parse_args()
     if args.compare:
         compare()
         return 0
     for c in ([args.city] if args.city else list(CITIES)):
-        run(c, args.dry_run)
+        run(c, args.dry_run, args.publish)
     return 0
 
 

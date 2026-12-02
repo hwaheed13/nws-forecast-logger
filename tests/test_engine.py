@@ -26,3 +26,39 @@ def test_log_is_append_only_with_a_stable_header(tmp_path, monkeypatch):
     engine.append("nyc", [{"ts_utc": "t2", "city": "nyc", "target_date": "2026-12-02", "pick": "48-49"}])
     rows = list(csv.DictReader((tmp_path / "log.csv").open()))
     assert [r["ts_utc"] for r in rows] == ["t1", "t2"] and list(rows[0]) == engine.LOG_COLS
+
+
+ROW = {"city": "nyc", "target_date": "2026-12-03", "lead": "day_before", "version": "v17_consensus",
+       "point_f": 54.7, "pick": "54-55", "pick_prob": 0.48, "runner_up": "56-57", "runner_up_prob": 0.3,
+       "nws": 55.0, "accuweather": 55.0, "prices": '{"54-55": 0.32}',
+       "bucket_probs_1f": {"54-55": 0.25, "55-56": 0.23}}
+
+
+def test_publish_overwrites_only_decision_fields_when_the_row_exists(monkeypatch):
+    calls = []
+    monkeypatch.setattr(engine, "_sb", lambda m, q, body, prefer: calls.append((m, q, body)) or [{"id": 1}])
+    assert engine.publish(dict(ROW)) == "updated"
+    (method, query, body), = calls
+    assert method == "PATCH" and "idempotency_key=eq.nyc%3Abcp_v1%3A2026-12-03%3A" in query
+    assert body["ml_f"] == 54.7 and body["ml_bucket"] == "54-55" and body["ml_version"] == "v17_consensus"
+    assert body["nws_d1"] == 55.0 and "nws_d0" not in body
+    # Never touches what the legacy writer owns: the station snapshot, the first call, the scores.
+    assert not {"atm_snapshot", "ml_bucket_canonical", "ml_f_canonical", "ml_result", "kalshi_market_snapshot"} & set(body)
+
+
+def test_publish_creates_the_row_when_the_legacy_writer_did_not(monkeypatch):
+    calls = []
+    monkeypatch.setattr(engine, "_sb", lambda m, q, body, prefer: calls.append((m, body)) or [])
+    assert engine.publish(dict(ROW)) == "created"
+    assert [c[0] for c in calls] == ["PATCH", "POST"]
+    full = calls[1][1]
+    assert full["lead_used"] == "today_for_tomorrow" and full["city"] == "nyc" and full["target_date"] == "2026-12-03"
+    assert full["idempotency_key"].startswith("nyc:bcp_v1:2026-12-03:") and full["kalshi_market_snapshot"]
+
+
+def test_publish_without_a_listed_market_uses_the_degree_label(monkeypatch):
+    calls = []
+    monkeypatch.setattr(engine, "_sb", lambda m, q, body, prefer: calls.append(body) or [{"id": 1}])
+    row = {**ROW, "pick": None, "pick_prob": None, "runner_up": None, "runner_up_prob": None, "prices": None}
+    engine.publish(row)
+    assert calls[0]["ml_bucket"] == "55-56" and calls[0]["ml_confidence"] == 0.23

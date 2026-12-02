@@ -135,11 +135,14 @@ The real gain is on the day itself, from the station's own reports:
   walk-forward gate, live predict. Tests: `tests/test_consensus_model.py`.
 - `intraday_model.py` — same-day model on hourly station reports. Tests:
   `tests/test_intraday_model.py`.
-- `engine.py` — the whole path (collect → predict → Kalshi map → record) in
-  ~250 lines. SHADOW MODE: appends to `*engine_log.csv` each cycle, writes
-  nothing to Supabase. `python engine.py --compare` scores its first call
-  against the production ledger; once it matches or beats it for a week it
-  replaces `prediction_writer.py` (9.5k lines of legacy holds/floors/caps).
+- `engine.py` — THE PUBLISHER (2026-12-02): collect → predict → Kalshi map →
+  publish, ~300 lines. `python engine.py --publish` runs after
+  `prediction_writer` in every workflow and overwrites the decision fields in
+  `prediction_logs` (same row key), so legacy holds/floors/caps cannot change
+  what the models said; it creates the row if the legacy writer did not.
+  Every call is appended to `*engine_log.csv`. `prediction_writer.py` now
+  matters for ONE thing — collecting `atm_snapshot` (station readings on the
+  Why tab) and scoring. Port that collector, then delete it.
 - `train_models.py` — legacy v1 → v16 cascade (fallback only since 2026-12).
 - `prediction_writer.py` — inference. v16 inference path detects DIRECT vs RESIDUAL via `_v16_is_residual()` reading metadata.
 - `model_metadata_v16.json` — source of truth for which architecture is loaded.

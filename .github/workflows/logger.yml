@@ -116,6 +116,14 @@ jobs:
           TZ: America/New_York
         run: python prediction_writer.py --city lax both
 
+      - name: Engine — publish the call
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+        run: python engine.py --publish
+        continue-on-error: true
+
       - name: Remove empty/blank lines
         if: ${{ !cancelled() }}
         run: |

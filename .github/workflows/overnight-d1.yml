@@ -62,6 +62,14 @@ jobs:
         run: python prediction_writer.py --city lax both
         continue-on-error: true
 
+      - name: Engine — publish the call
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+        run: python engine.py --publish
+        continue-on-error: true
+
       # Collect fresh NWS hourly observations — valuable overnight signal
       # (stations still report; gives overnight low confirmation)
       - name: Collect NWS observations - NYC (overnight)
