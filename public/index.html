@@ -289,7 +289,7 @@
       <!-- CHANGES: every revision of every forecast -->
       <div class="pane" data-pane="changes" role="tabpanel" aria-labelledby="tab-changes" hidden>
         <div class="sec-head">
-          <div><h2>How the forecast changed</h2><p>Weather sites overwrite their forecast every time it changes. We keep every version — NWS, AccuWeather and the model — so you can see who moved, when, and who ended up right.</p></div>
+          <div><h2>How the forecast changed</h2><p>Weather sites overwrite their forecasts. We keep every version.</p></div>
           <div class="seg" role="group" aria-label="Day">
             <button type="button" data-rev="today">Today</button>
             <button type="button" data-rev="tomorrow">Tomorrow</button>
@@ -316,7 +316,7 @@
 
       <!-- MARKET -->
       <div class="pane" data-pane="market" role="tabpanel" aria-labelledby="tab-market" hidden>
-        <div class="sec-head"><div><h2>Model vs. Kalshi</h2><p>Every bucket's price next to the model's probability. A gap is a hypothesis, not a sure thing — on a liquid market most traders are reading the same forecasts.</p></div></div>
+        <div class="sec-head"><div><h2>Model vs. Kalshi</h2><p>Price vs. model for every bucket. A gap is a hypothesis, not a sure thing.</p></div></div>
         <div class="grid2">
           <div class="panel" id="kalshi-today"></div>
           <div class="panel" id="kalshi-tomorrow"></div>
@@ -326,7 +326,7 @@
       <!-- TRACK RECORD -->
       <div class="pane" data-pane="record" role="tabpanel" aria-labelledby="tab-record" hidden>
         <div class="sec-head">
-          <div><h2 id="h-board">Track record</h2><p>Model, AccuWeather and NWS graded on the same days, against the official high, on each day's real Kalshi buckets. The model is graded on its first call of the day.</p></div>
+          <div><h2 id="h-board">Track record</h2><p>Same days, official highs, real Kalshi buckets. The model is graded on its first call.</p></div>
           <div class="seg" role="group" aria-label="Window">
             <button type="button" data-win="last_30d">30 days</button>
             <button type="button" data-win="last_90d">90 days</button>
@@ -344,7 +344,7 @@
       <!-- HISTORY -->
       <div class="pane" data-pane="history" role="tabpanel" aria-labelledby="tab-history" hidden>
         <div class="sec-head">
-          <div><h2 id="h-chart">Forecast vs. actual</h2><p>The official high each day against what the model, AccuWeather and NWS said the day before.</p></div>
+          <div><h2 id="h-chart">Forecast vs. actual</h2><p>Official high vs. the day-before forecasts.</p></div>
           <div class="seg" role="group" aria-label="Chart range">
             <button type="button" data-rng="30">30 days</button>
             <button type="button" data-rng="60">60 days</button>
@@ -353,7 +353,7 @@
         </div>
         <div class="panel chartbox"><div class="readout" id="readout"></div><div id="chart"></div></div>
         <section aria-labelledby="h-recent">
-          <div class="sec-head"><div><h2 id="h-recent">Daily record</h2><p>The winning bucket, what the model said, and whether it — and each free forecast — landed in it.</p></div></div>
+          <div class="sec-head"><div><h2 id="h-recent">Daily record</h2><p>The winning bucket and who landed in it.</p></div></div>
           <div class="tablewrap framed"><table id="recent" style="min-width:720px"><thead></thead><tbody></tbody></table></div>
           <button type="button" class="ghost more" id="more">Show more days</button>
         </section>
@@ -542,7 +542,7 @@
                 <span class="num">${has ? Math.round(p[i] * 100) + "%" : "—"}</span><span class="num mkt">${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}</span>
                 <span class="edge ${edge > 2 ? "pos" : edge < -2 ? "neg" : ""}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge}</span></div>`; }).join("")}
           </div>
-          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].unopened ? " (market not open yet)" : buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − price, before fees. A gap is a hypothesis, not a sure thing.</span></div>`;
+          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].unopened ? " (market not open yet)" : buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − price</span></div>`;
         if (settled) {
           const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
           const graded = firstB || buckets[top], hit = bucketKey(graded) === bucketKey(settled);
@@ -551,7 +551,7 @@
             <div class="sub">${firstB ? "First call" : "The call"} was <b>${esc(bucketText(graded))}</b>${v.firstCall ? ` (${Number(v.firstCall.ml_f_canonical).toFixed(1)}°F)` : ""} · final call ${esc(bucketText(buckets[top]))} at ${Math.round(p[top] * 100)}%</div>` + tbl;
         } else if (v.firstCall && !shift) {
           const fc = v.firstCall, fb = buckets.find((b) => bucketKey(b) === fc.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(fc.ml_f_canonical)));
-          if (fb && bucketKey(fb) !== bucketKey(buckets[top])) note = `<div class="note">First call of the day was <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F). The track record grades that first call, not this update.</div>`;
+          if (fb && bucketKey(fb) !== bucketKey(buckets[top])) note = `<div class="note">First call: <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F) — the one that gets graded.</div>`;
         }
       }
       const slider = buckets && !settled ? `<div class="nudge"><label for="n-${dateISO}">Think it runs warmer or cooler?</label>
@@ -565,7 +565,7 @@
       const f = state.flip, kv = (l, v, s = "") => `<div><span>${l}</span><b>${v}</b>${s ? `<em>${s}</em>` : ""}</div>`;
       if (!f || !f.flip_risk) { $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Unavailable right now.</div>`; return; }
       const h = f.history || {}, sig = (f.signals || []).slice(0, 6), pc = (v) => v == null ? "—" : Math.round(v * (v <= 1 ? 100 : 1)) + "%";
-      $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Will today's pick change before settlement?</div><div class="kv">
+      $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Will the pick change before settlement?</div><div class="kv">
         ${kv("Pick flips", `<span class="risk ${esc(f.flip_risk.level)}">${esc(f.flip_risk.level)}</span>`, esc(f.flip_risk.summary || ""))}
         ${kv("High blows past the bucket", `<span class="risk ${esc(f.blow_past_risk?.level || "")}">${esc(f.blow_past_risk?.level || "—")}</span>`)}
         ${kv("Past flip rate", pc(h.flip_rate), h.days_sampled ? `${h.days_sampled} days sampled` : "no history yet")}
@@ -585,7 +585,7 @@
       rows.push(row("AccuWeather", tl && tl.accuweather, ml && ml.accuweather, "accu_d1", "pub"));
       Object.entries(MODELS).filter(([k]) => !m || (m.inputs || []).includes(k)).sort((a, b) => (wt[b[0]] || 0) - (wt[a[0]] || 0))
         .forEach(([k, [, name]]) => rows.push(row(name, mod && mod[k] ? mod[k][0] : null, mod && mod[k] ? mod[k][1] : null, k)));
-      $("sources").innerHTML = `<h3>What each forecast says</h3><div class="cap">How each source has been running lately at this station, and how much weight the model gives it</div>
+      $("sources").innerHTML = `<h3>What each forecast says</h3><div class="cap">Recent bias at this station and the model's weight</div>
         <div class="tablewrap"><table><thead><tr><th>Source</th><th>Today</th><th>Tomorrow</th><th>Lately runs</th><th style="text-align:left">Weight</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
     }
     function renderStations() {
@@ -601,7 +601,7 @@
       if (s.obs_snap_wind_speed != null) cells.push(kv("Wind", `${Math.round(s.obs_snap_wind_speed)} mph`));
       const thin = cells.length < 4;
       $("stations").hidden = thin; $("stations").parentElement.style.gridTemplateColumns = thin ? "1fr" : "";
-      $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">Observations feeding the model, as of ${state.snapAt ? esc(clock(state.snapAt, c.tz)) + " " + c.tzAbbr : "its last run"}</div><div class="kv">${cells.join("") || `<div class="muted">No readings in the latest snapshot.</div>`}</div>`;
+      $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">As of ${state.snapAt ? esc(clock(state.snapAt, c.tz)) + " " + c.tzAbbr : "its last run"}</div><div class="kv">${cells.join("") || `<div class="muted">No readings in the latest snapshot.</div>`}</div>`;
     }
 
     /* 4a · live data source cards (the classic panel) */
@@ -658,7 +658,7 @@
       if (mv.length >= 3) { const lo = Math.min(...mv), hi = Math.max(...mv), mean = mv.reduce((a, b2) => a + b2, 0) / mv.length, wide = hi - lo >= 5;
         state.spread = hi - lo;
         cards.push(sigCard("Multi-model spread", `${(hi - lo).toFixed(1)}°`, "", j([`Mean ${deg(mean, 1)}`, `range ${deg(lo)}–${deg(hi)}`, `${mv.length} models`]) + (wide ? "<br>Models disagree — lower confidence" : ""), wide ? "t-warn" : "", wide ? "warn" : "model")); }
-      $("live").innerHTML = `<h3>Live data sources</h3><div class="cap">Real-time readings feeding today's prediction${state.snapAt ? ` · model snapshot ${esc(clock(state.snapAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>`;
+      $("live").innerHTML = `<h3>Live data sources</h3><div class="cap">Live readings${state.snapAt ? ` · model snapshot ${esc(clock(state.snapAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>`;
     }
 
     /* 5 · atmospheric signals (the classic nine cards + consensus + community signals) */
@@ -717,7 +717,7 @@
         ${pill("HRRR warm bias", s.live_hrrr_cloud_bias_risk === true, false, "HRRR forecast clear but observed cloudy — HRRR probably 1–3°F warm")}
         ${pill(`Upstream convection${s.live_nw_convection_risk ? ` (+${s.live_nw_convection_pts ?? ""})` : ""}`, s.live_nw_convection_risk === true, false, s.live_nw_convection_reason || "")}
         ${pill("Solar window before rain", s.live_solar_window_threat === true, false, s.live_solar_window_reason || "")}</div>` : "";
-      $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Peak-heating window forecast with live readings${a.fetchedAt ? ` · as of ${esc(clock(a.fetchedAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>${cons}${now}${community}`;
+      $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Afternoon forecast and live readings${a.fetchedAt ? ` · as of ${esc(clock(a.fetchedAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>${cons}${now}${community}`;
     }
 
     /* Market tab: every bucket, price vs model, and what a $1 contract pays */
@@ -754,15 +754,15 @@ const fin = w.production_ml_final;
         const ours = w.production_ml || {}, best = Math.max(w.accuweather_day_before?.bucket_hit || 0, w.nws_day_before?.bucket_hit || 0);
         let verdict = "";
         if (ours.n) { const d = Math.round((ours.bucket_hit - best) * 100);
-          verdict = d >= 2 ? `<b>Ahead.</b> The served model picked the winning bucket ${d} points more often than the best free forecast.` : d <= -2 ? `<b>Behind.</b> The served model picked the winning bucket ${-d} points less often than the best free forecast over this window.` : `<b>Level.</b> The served model and the best free forecast are within 2 points.`;
-          if (bt && bt.n && bt.bucket_hit > ours.bucket_hit + 0.02) verdict += ` The v17 model that replaced it would have hit ${pct(bt.bucket_hit)} on these days in a backtest; its row becomes "Our model" as it accumulates served days.`; }
+          verdict = d >= 2 ? `<b>Ahead</b> of the best free forecast by ${d} points.` : d <= -2 ? `<b>Behind</b> the best free forecast by ${-d} points.` : `<b>Level</b> with the best free forecast.`;
+          if (bt && bt.n && bt.bucket_hit > ours.bucket_hit + 0.02) verdict += ` The new model's backtest on these days: ${pct(bt.bucket_hit)}.`; }
         el.innerHTML = `<div class="panel"><h3>Winning-bucket hit rate</h3><div class="cap">${w.n_common_days || 0} settled days · higher is better</div>
             ${rows.map((r) => line(r[0], r[1], r[2], pct(r[3]?.bucket_hit), (r[3]?.bucket_hit || 0) / maxHit)).join("")}<div class="verdict">${verdict || "Not enough settled days in this window yet."}</div></div>
           <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
-            ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F, so even a very good day-ahead forecast lands in the winning bucket a little under half the time.</div></div>`;
+            ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F.</div></div>`;
       }
       const cal = state.meta?.calibration || [];
-      $("calib").innerHTML = `<h3>Can you trust the percentages?</h3><div class="cap">When the model gave its pick about this chance, how often the pick won — measured on days it had not seen</div>` +
+      $("calib").innerHTML = `<h3>Can you trust the percentages?</h3><div class="cap">What the model said vs. how often it won, on days it had not seen</div>` +
         (cal.length ? `<div class="calib">${cal.map((b) => `<div><div class="pair"><i class="s" style="height:${(b.said * 130).toFixed(0)}px"></i><i class="h" style="height:${(b.happened * 130).toFixed(0)}px"></i></div>Said <b>${pct(b.said)}</b><br>Won <b>${pct(b.happened)}</b><br><span class="muted">${b.n} days</span></div>`).join("")}</div>` : `<div class="muted">Published after the next nightly retrain.</div>`);
     }
 
@@ -808,11 +808,11 @@ const fin = w.production_ml_final;
 
     function renderHow() {
       const m = state.meta, sw = m?.stack_weights || {}, wfAll = m?.walk_forward?.all;
-      const wtxt = Object.keys(sw).length ? `Today's mix: ${Math.round((sw.gbm || 0) * 100)}% learned correction, ${Math.round((sw.accu || 0) * 100)}% AccuWeather, ${Math.round((sw.nws || 0) * 100)}% NWS.` : "";
+      const wtxt = Object.keys(sw).length ? `Mix: ${Math.round((sw.gbm || 0) * 100)}% model, ${Math.round((sw.accu || 0) * 100)}% AccuWeather, ${Math.round((sw.nws || 0) * 100)}% NWS.` : "";
       $("how").innerHTML = `
-        <div><b>1 · Gather what everyone said yesterday</b>${m ? `What ${(m.inputs || []).filter((x) => x.startsWith("m_")).length} global and high-resolution weather models` : "What a dozen weather models"}, NWS and AccuWeather each forecast the day before — every one corrected for its own recent bias at this station.</div>
-        <div><b>2 · Learn when the consensus is wrong</b>A gradient-boosted model trained on ${m ? m.n_training_rows.toLocaleString() : "1,000+"} days learns which sources to trust by season, temperature and how much they disagree. It retrains every night with yesterday's official high. ${wtxt}</div>
-        <div><b>3 · Turn it into bucket odds</b>The spread of its own past misses — measured only on days it had not seen — becomes a probability for every bucket. Markets settle on the NWS climate report for ${esc(CITIES[city].station)}, which uses local standard time. ${wfAll?.model?.n ? `Checked on ${wfAll.model.n} out-of-sample days.` : ""}</div>`;
+        <div><b>1 · Gather</b>${m ? (m.inputs || []).filter((x) => x.startsWith("m_")).length : "A dozen"} weather models plus NWS and AccuWeather, each corrected for its recent bias here.</div>
+        <div><b>2 · Learn</b>Trained on ${m ? m.n_training_rows.toLocaleString() : "1,000+"} days to spot when the consensus is wrong. Retrains nightly. ${wtxt}</div>
+        <div><b>3 · Price</b>Its own past misses become odds for every bucket. Settles on the NWS climate report for ${esc(CITIES[city].station)}.</div>`;
     }
 
     /* Why tab: one plain-English paragraph before the cards */
@@ -936,7 +936,7 @@ const fin = w.production_ml_final;
       let banner = "";
       if (state.error) banner = `<div class="banner"><b>Couldn't load predictions.</b> ${esc(state.error.message || "")} — the page retries every few minutes.</div>`;
       else if (gate && gate.passed === false) banner = `<div class="banner"><b>No measured edge right now.</b> The model's recent average miss (${gate.model_mae}°F) is not better than the best free forecast (${gate.best_public_mae}°F). Treat picks as a second opinion.</div>`;
-      else if (newest && !versions.has("v17_consensus")) banner = `<div class="banner"><b>Model changeover.</b> These calls still come from the previous model. The replacement (v17) takes over on its next scheduled run.</div>`;
+      else if (newest && !versions.has("v17_consensus")) banner = `<div class="banner"><b>Model changeover.</b> These calls are from the previous model; the new one takes over on its next run.</div>`;
       $("banner").innerHTML = banner;
       renderReadings();
       renderCard($("card-today"), "Today", state.today); renderCard($("card-tomorrow"), "Tomorrow", state.tomorrow);
