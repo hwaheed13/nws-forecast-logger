@@ -1,0 +1,57 @@
+name: Ticker (reliable 10-minute trigger)
+
+# WHY: GitHub throttles scheduled workflows on this repo. "Every 10 minutes"
+# was really ~3 runs a day, and the 05:00 UTC retrain started 9–18 hours late.
+# The same-day model is only useful if predictions refresh every few minutes.
+#
+# HOW: one long-lived job dispatches the real workflows on the clock, then
+# re-dispatches itself before the 6-hour job limit. workflow_dispatch is one of
+# the two events the built-in token is allowed to trigger, so this needs no
+# personal access token and no outside service. The hourly cron is only a
+# watchdog: it restarts the chain if it ever dies, and exits at once otherwise.
+
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Exit if another ticker is already running
+        id: guard
+        run: |
+          others=$(gh run list --workflow ticker.yml --status in_progress --json databaseId \
+                   --jq "[.[] | select(.databaseId != ${{ github.run_id }})] | length")
+          echo "other tickers in progress: $others"
+          if [ "$others" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Tick every 10 minutes
+        if: steps.guard.outputs.skip != '1'
+        run: |
+          end=$((SECONDS + 340 * 60))
+          retrained=""
+          while [ $SECONDS -lt $end ]; do
+            started=$SECONDS
+            gh workflow run forecast-frequent.yml --ref main || echo "::warning::forecast dispatch failed"
+            # Nightly retrain at 05:00 UTC, once per UTC day, on time.
+            today=$(date -u +%F); hour=$(date -u +%H)
+            if [ "$hour" = "05" ] && [ "$retrained" != "$today" ]; then
+              gh workflow run nightly-lightweight-retrain.yml --ref main || echo "::warning::nightly dispatch failed"
+              sleep 20
+              gh workflow run retrain-model.yml --ref main || echo "::warning::retrain dispatch failed"
+              retrained="$today"
+            fi
+            sleep $((600 - (SECONDS - started)))
+          done
+          # Hand over before the job limit. The hourly watchdog covers a failed hand-over.
+          gh workflow run ticker.yml --ref main || echo "::warning::self re-dispatch failed"

@@ -287,11 +287,20 @@ jobs:
         run: python prediction_writer.py --city lax both
         continue-on-error: true
 
+      # Shadow engine (2026-12): the whole prediction path in one small file.
+      # Appends one row per city/day to *engine_log.csv — the append-only public
+      # record, and the evidence for retiring prediction_writer. Writes nothing
+      # to Supabase. continue-on-error: it must never block the production path.
+      - name: Shadow engine (records to engine_log.csv)
+        run: python engine.py
+        continue-on-error: true
+
       - name: Commit and push CSV if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add nws_forecast_log.csv accuweather_log.csv lax_nws_forecast_log.csv lax_accuweather_log.csv || true
+          git add engine_log.csv lax_engine_log.csv 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No CSV changes to commit"
             exit 0
@@ -305,7 +314,7 @@ jobs:
             echo "Push attempt $attempt"
             git fetch origin main
             if ! git rebase origin/main; then
-              for f in nws_forecast_log.csv accuweather_log.csv lax_nws_forecast_log.csv lax_accuweather_log.csv; do
+              for f in nws_forecast_log.csv accuweather_log.csv lax_nws_forecast_log.csv lax_accuweather_log.csv engine_log.csv lax_engine_log.csv; do
                 git checkout --ours -- "$f" 2>/dev/null || true
                 git add "$f" 2>/dev/null || true
               done
