@@ -502,6 +502,26 @@ def evaluate(wf: pd.DataFrame, sig: Optional[dict] = None) -> dict:
     return out
 
 
+def calibration(wf: pd.DataFrame, sig: dict) -> list[dict]:
+    """Reliability table: when the model said X% for its pick, how often did
+    the pick win? Out-of-sample days, both possible 2°F grids per day."""
+    d = wf[wf["stack_warm"]].dropna(subset=["stack", "actual"])
+    rows = []
+    for _, r in d.iterrows():
+        pr = int_probs(sig, r["stack"], r["spread_sd"])
+        for par in (0, 1):
+            lo, conf = best_2f_bucket(pr, par)
+            rows.append((conf, lo <= r["actual"] <= lo + 1))
+    out = []
+    for lo, hi in ((0, .35), (.35, .40), (.40, .45), (.45, .50), (.50, 1.01)):
+        b = [(c, h) for c, h in rows if lo <= c < hi]
+        if len(b) >= 20:
+            out.append({"said": round(float(np.mean([c for c, _ in b])), 3),
+                        "happened": round(float(np.mean([h for _, h in b])), 3),
+                        "n": len(b) // 2})
+    return out
+
+
 def train(city: str) -> Optional[dict]:
     paths = _paths(city)
     hist = load_history(city)
@@ -563,6 +583,7 @@ def train(city: str) -> Optional[dict]:
                           for k, v in weights.items()},
         "error_scale": {"base_f": round(sig["a"], 3), "per_f_of_spread": round(sig["b"], 3),
                         "n_oos_errors": sig["n"]},
+        "calibration": calibration(wf, sig),
         "walk_forward": board, "gate": gate,
     }
     paths["meta"].write_text(json.dumps(meta, indent=2))

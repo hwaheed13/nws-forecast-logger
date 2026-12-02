@@ -1,7 +1,7 @@
 {
   "version": "v17_consensus",
   "city": "nyc",
-  "trained_on": "2026-12-02T00:59:27.229936Z",
+  "trained_on": "2026-12-02T01:21:37.233973Z",
   "design": "final = skill-weighted stack of {GBM residual on a debiased multi-source day-before anchor, debiased AccuWeather, debiased NWS}",
   "lead": "day-before (every training input is what the source said the day before)",
   "n_training_rows": 1047,
@@ -61,6 +61,33 @@
     "per_f_of_spread": 0.319,
     "n_oos_errors": 356
   },
+  "calibration": [
+    {
+      "said": 0.315,
+      "happened": 0.364,
+      "n": 71
+    },
+    {
+      "said": 0.378,
+      "happened": 0.379,
+      "n": 109
+    },
+    {
+      "said": 0.424,
+      "happened": 0.39,
+      "n": 100
+    },
+    {
+      "said": 0.472,
+      "happened": 0.496,
+      "n": 56
+    },
+    {
+      "said": 0.522,
+      "happened": 0.568,
+      "n": 18
+    }
+  ],
   "walk_forward": {
     "last_30d": {
       "model": {

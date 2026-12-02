@@ -1,7 +1,7 @@
 {
   "version": "v17_consensus",
   "city": "lax",
-  "trained_on": "2026-12-02T00:59:44.673578Z",
+  "trained_on": "2026-12-02T01:21:56.154974Z",
   "design": "final = skill-weighted stack of {GBM residual on a debiased multi-source day-before anchor, debiased AccuWeather, debiased NWS}",
   "lead": "day-before (every training input is what the source said the day before)",
   "n_training_rows": 1047,
@@ -58,6 +58,33 @@
     "per_f_of_spread": 0.205,
     "n_oos_errors": 356
   },
+  "calibration": [
+    {
+      "said": 0.33,
+      "happened": 0.315,
+      "n": 36
+    },
+    {
+      "said": 0.378,
+      "happened": 0.427,
+      "n": 96
+    },
+    {
+      "said": 0.424,
+      "happened": 0.421,
+      "n": 91
+    },
+    {
+      "said": 0.472,
+      "happened": 0.497,
+      "n": 71
+    },
+    {
+      "said": 0.546,
+      "happened": 0.595,
+      "n": 60
+    }
+  ],
   "walk_forward": {
     "last_30d": {
       "model": {

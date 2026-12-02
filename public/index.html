@@ -10,7 +10,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
   <script>
-    // Apply the saved theme before first paint (same key the classic page uses).
     (function () {
       try {
         var p = localStorage.getItem("theme-pref");
@@ -43,71 +42,74 @@
     }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font: 15px/1.5 var(--ui); font-variant-numeric: tabular-nums;
-      -webkit-font-smoothing: antialiased;
-    }
-    button { font: inherit; color: inherit; cursor: pointer; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
     a { color: var(--model-ink); text-underline-offset: 3px; }
     :focus-visible { outline: 2px solid var(--model); outline-offset: 2px; border-radius: 6px; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px 56px; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px 56px; }
 
-    /* gate */
     #gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
     .gate-card { text-align: center; color: var(--ink-2); }
     .gate-card b { display: block; font: 600 20px var(--display); color: var(--ink); margin-bottom: 4px; }
-    .spinner { width: 22px; height: 22px; margin: 16px auto 0; border-radius: 50%;
-      border: 2px solid var(--line-2); border-top-color: var(--model); animation: spin .8s linear infinite; }
+    .spinner { width: 22px; height: 22px; margin: 16px auto 0; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--model); animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* header */
-    header.top { display: flex; align-items: center; gap: 16px; padding: 18px 0 14px; flex-wrap: wrap; }
+    header.top { display: flex; align-items: center; gap: 12px; padding: 18px 0 14px; flex-wrap: wrap; }
     .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none; color: var(--ink); }
     .brand img { width: 30px; height: 30px; }
     .brand span { font: 600 20px/1 var(--display); letter-spacing: -.01em; }
     .seg { display: inline-flex; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
-    .seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--ink-2); }
+    .seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
     .ghost { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
     .ghost:hover { border-color: var(--line-2); color: var(--ink); }
 
-    .context { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; color: var(--ink-2);
-      font-size: 13.5px; padding: 6px 0 18px; border-bottom: 1px solid var(--line); margin-bottom: 24px; }
+    .context { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; color: var(--ink-2); font-size: 13.5px; padding: 6px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
     .context strong { color: var(--ink); font-weight: 600; }
     .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hit); margin-right: 6px; vertical-align: 1px; }
     .dot.stale { background: var(--warn); }
+    .banner { border: 1px solid var(--line-2); background: var(--warn-soft); border-radius: 12px; padding: 12px 16px; font-size: 14px; margin-bottom: 20px; }
 
-    .banner { border: 1px solid var(--line-2); background: var(--warn-soft); color: var(--ink);
-      border-radius: 12px; padding: 12px 16px; font-size: 14px; margin-bottom: 20px; }
-    .banner b { font-weight: 600; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .stack { display: grid; gap: 20px; margin-top: 20px; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
+    .panel > h3, .box > h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+    .cap { font-size: 13px; color: var(--ink-3); margin: 2px 0 14px; }
+    .muted { color: var(--ink-3); }
 
-    /* hero cards */
-    .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px 20px; min-width: 0; }
-    .eyebrow { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+    .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; min-width: 0; }
+    .box .big { font: 600 30px/1.15 var(--ui); letter-spacing: -.02em; margin-top: 6px; }
+    .box .big small { font-size: 13px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; margin-left: 6px; }
+    .box .minis { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+    .box .minis b { color: var(--ink); font-weight: 600; }
+
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px 18px; min-width: 0; }
+    .eyebrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
     .eyebrow .when { color: var(--ink); white-space: nowrap; }
-    .eyebrow { flex-wrap: wrap; row-gap: 6px; }
     .chip { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
     .chip.live { background: var(--model-soft); border-color: transparent; color: var(--model-ink); }
     .chip.warn { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
     .pick { display: flex; align-items: flex-end; gap: 16px; margin: 14px 0 4px; flex-wrap: wrap; }
-    .pick .bucket { font: 600 clamp(44px, 6.2vw, 64px)/.95 var(--display); letter-spacing: -.025em; }
+    .pick .bucket { font: 600 clamp(42px, 5.6vw, 60px)/.95 var(--display); letter-spacing: -.025em; }
     .pick .bucket small { font-size: .45em; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
-    .pick .conf { padding-bottom: 6px; }
+    .pick .conf { padding-bottom: 5px; }
     .pick .conf b { display: block; font: 600 22px/1.1 var(--ui); color: var(--model); }
     .pick .conf span { font-size: 12.5px; color: var(--ink-3); }
-    .sub { color: var(--ink-2); font-size: 14px; margin: 2px 0 18px; }
+    .sub { color: var(--ink-2); font-size: 14px; margin: 2px 0 16px; }
     .sub b { color: var(--ink); font-weight: 600; }
     .empty { color: var(--ink-2); padding: 26px 0 18px; font-size: 14.5px; }
-
+    .outcome { margin: 14px 0 2px; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+    .outcome.w { background: var(--hit-soft); } .outcome.w b:first-child { color: var(--hit); }
+    .outcome.l { background: var(--miss-soft); } .outcome.l b:first-child { color: var(--miss); }
     .dist { display: grid; gap: 7px; }
-    .dist-head, .row { display: grid; grid-template-columns: 78px 1fr 46px 50px 52px; align-items: center; gap: 10px; }
-    .dist-head { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); padding-bottom: 2px; }
+    .dist-head, .row { display: grid; grid-template-columns: 74px 1fr 46px 50px 46px; align-items: center; gap: 10px; }
+    .dist-head { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
     .dist-head span:nth-child(n+3), .row .num { text-align: right; }
     .row .lab { font-weight: 600; font-size: 14px; white-space: nowrap; }
     .row.top .lab { color: var(--model-ink); }
-    .track { position: relative; height: 18px; background: var(--surface-2); border-radius: 5px; }
+    .track { position: relative; height: 18px; background: var(--surface-2); border-radius: 5px; display: block; }
     .bar { position: absolute; inset: 0 auto 0 0; background: var(--model); opacity: .32; border-radius: 5px; min-width: 2px; }
     .row.top .bar { opacity: 1; }
     .tick { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; background: var(--market); border-radius: 2px; }
@@ -115,29 +117,16 @@
     .num.mkt { color: var(--market); }
     .edge { font-size: 12px; font-weight: 600; text-align: right; color: var(--ink-3); }
     .edge.pos { color: var(--hit); } .edge.neg { color: var(--miss); }
-    .legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink-3); margin-top: 10px; flex-wrap: wrap; }
+    .legend { display: flex; gap: 6px 16px; font-size: 12px; color: var(--ink-3); margin-top: 10px; flex-wrap: wrap; }
     .legend i { display: inline-block; vertical-align: -1px; margin-right: 6px; }
     .legend .lm { width: 14px; height: 9px; background: var(--model); border-radius: 2px; }
     .legend .lk { width: 3px; height: 12px; background: var(--market); border-radius: 2px; }
+    .nudge { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; font-size: 13px; color: var(--ink-2); }
+    .nudge input[type=range] { width: 100%; accent-color: var(--model); }
+    .nudge b { color: var(--ink); min-width: 62px; display: inline-block; text-align: right; }
+    .note { margin-top: 12px; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 9px 12px; }
 
-    .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-    .fact span { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
-    .fact b { font-size: 17px; font-weight: 600; }
-    .fact em { font-style: normal; font-size: 12px; color: var(--ink-3); margin-left: 4px; }
-    .outcome { margin: 14px 0 2px; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
-    .outcome.w { background: var(--hit-soft); } .outcome.w b:first-child { color: var(--hit); }
-    .outcome.l { background: var(--miss-soft); } .outcome.l b:first-child { color: var(--miss); }
-    .note { margin-top: 14px; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 9px 12px; }
-
-
-    /* live tiles */
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
-    .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
-    .tile span { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tile b { display: block; font: 600 24px/1.25 var(--ui); letter-spacing: -.01em; }
-    .tile em { font-style: normal; font-size: 12px; color: var(--ink-3); }
-    .tile.key b { color: var(--model-ink); }
-    .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px 18px; }
+    .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 14px 18px; }
     .kv div span { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
     .kv div b { font-size: 16px; font-weight: 600; }
     .kv div em { font-style: normal; font-size: 12px; color: var(--ink-3); display: block; }
@@ -145,29 +134,29 @@
     .risk.LOW, .risk.NONE { background: var(--hit-soft); color: var(--hit); border-color: transparent; }
     .risk.MODERATE, .risk.MEDIUM { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
     .risk.HIGH { background: var(--miss-soft); color: var(--miss); border-color: transparent; }
-    .signals { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); }
-    /* chart */
-    .chartbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px 10px; }
-    .chartbox svg { width: 100%; height: auto; display: block; overflow: visible; }
-    .readout { min-height: 22px; font-size: 13.5px; color: var(--ink-2); margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
-    .readout b { color: var(--ink); font-weight: 600; }
-    .key-line { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
-    .axis text { font: 11px var(--ui); fill: var(--ink-3); }
-    .axis line, .grid line { stroke: var(--line); }
-    td.win { font-weight: 600; color: var(--model-ink); }
-    .more { margin: 12px auto 0; display: block; }
+    .signals { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); }
 
-    /* sections */
-    section { margin-top: 40px; }
+    .tablewrap { overflow-x: auto; margin: 0 -6px; }
+    .tablewrap.framed { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); margin: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 8px 10px; text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line); }
+    .framed thead th { background: var(--surface-2); padding: 10px 14px; } .framed td { padding: 10px 14px; }
+    tbody tr + tr td { border-top: 1px solid var(--line); }
+    tr.pub td { background: var(--surface-2); }
+    td .res { display: inline-block; min-width: 20px; margin-left: 8px; padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 700; text-align: center; }
+    .res.w { background: var(--hit-soft); color: var(--hit); } .res.l { background: var(--miss-soft); color: var(--miss); }
+    td.actual { font-weight: 600; } td.win { font-weight: 600; color: var(--model-ink); }
+    .wbar { display: inline-block; height: 8px; border-radius: 4px; background: var(--model); vertical-align: middle; min-width: 2px; }
+    .lean.cold { color: #2f6fb3; } .lean.warm { color: var(--miss); }
+    :root[data-theme="dark"] .lean.cold { color: #7fb4ea; }
+
+    section { margin-top: 36px; }
     .sec-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-    h2 { font: 600 24px/1.2 var(--display); letter-spacing: -.01em; margin: 0; }
-    .sec-head p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; max-width: 62ch; }
+    h2 { font: 600 23px/1.2 var(--display); letter-spacing: -.01em; margin: 0; }
+    .sec-head p { margin: 4px 0 0; color: var(--ink-2); font-size: 14px; max-width: 66ch; }
     .sec-head .seg { margin-left: auto; }
-
-    .board { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; min-width: 0; }
-    .panel h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
-    .panel .cap { font-size: 13px; color: var(--ink-3); margin-bottom: 14px; }
     .contender { display: grid; grid-template-columns: 150px 1fr 56px; align-items: center; gap: 12px; padding: 7px 0; }
     .contender .name { font-weight: 500; font-size: 14px; }
     .contender .name small { display: block; font-size: 11.5px; color: var(--ink-3); font-weight: 400; }
@@ -178,38 +167,35 @@
     .contender .val { text-align: right; font-weight: 600; }
     .verdict { margin-top: 14px; font-size: 13.5px; color: var(--ink-2); border-top: 1px solid var(--line); padding-top: 12px; }
     .verdict b { color: var(--ink); }
+    .calib { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px; }
+    .calib > div { text-align: center; font-size: 13px; color: var(--ink-2); }
+    .calib .pair { display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 84px; margin-bottom: 6px; }
+    .calib .pair i { width: 22px; border-radius: 4px 4px 0 0; display: block; }
+    .calib .s { background: var(--line-2); } .calib .h { background: var(--model); }
+    .calib b { color: var(--ink); }
 
-    .tablewrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
-    th, td { padding: 10px 14px; text-align: right; white-space: nowrap; }
-    th:first-child, td:first-child { text-align: left; }
-    thead th { font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line); background: var(--surface-2); }
-    tbody tr + tr td { border-top: 1px solid var(--line); }
-    td .res { display: inline-block; min-width: 20px; margin-left: 8px; padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 700; text-align: center; }
-    .res.w { background: var(--hit-soft); color: var(--hit); } .res.l { background: var(--miss-soft); color: var(--miss); }
-    td.actual { font-weight: 600; }
-    .muted { color: var(--ink-3); }
-
-    .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-    .how div { font-size: 14px; color: var(--ink-2); }
+    .chartbox svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .readout { min-height: 22px; font-size: 13.5px; color: var(--ink-2); margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .readout b { color: var(--ink); font-weight: 600; }
+    .key-line { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+    .axis text { font: 11px var(--ui); fill: var(--ink-3); }
+    .axis line { stroke: var(--line); }
+    .more { margin: 12px auto 0; display: block; }
+    .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; font-size: 14px; color: var(--ink-2); }
     .how b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
 
-    footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-3); }
-    footer a { color: var(--ink-2); }
-    footer .sp { margin-left: auto; }
+    footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 13px; color: var(--ink-3); }
+    footer a { color: var(--ink-2); } footer .sp { margin-left: auto; }
 
-    @media (max-width: 860px) {
-      .hero, .board, .how { grid-template-columns: 1fr; }
-      .sec-head .seg { margin-left: 0; }
-    }
+    @media (max-width: 980px) { .grid4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 860px) { .grid2, .how { grid-template-columns: 1fr; } .sec-head .seg { margin-left: 0; } }
     @media (max-width: 520px) {
-      .wrap { padding: 0 14px 40px; }
-      .card { padding: 18px 16px 16px; }
-      .dist-head, .row { grid-template-columns: 68px 1fr 40px 44px; gap: 8px; }
+      .wrap { padding: 0 14px 40px; } .card { padding: 18px 16px 16px; } .panel { padding: 16px; }
+      .dist-head, .row { grid-template-columns: 64px 1fr 40px 44px; gap: 8px; }
       .dist-head span:last-child, .row .edge { display: none; }
       .contender { grid-template-columns: 112px 1fr 48px; }
-      header.top { gap: 10px; }
-      .brand span { font-size: 18px; }
+      .box .big { font-size: 26px; }
+      .nudge { grid-template-columns: 1fr; gap: 6px; }
     }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   </style>
@@ -230,52 +216,64 @@
       <button type="button" class="ghost" id="btn-billing">Billing</button>
       <button type="button" class="ghost" id="btn-logout">Sign out</button>
     </header>
-
     <div class="context" id="context"></div>
     <div id="banner"></div>
 
     <main>
-      <div class="tiles" id="tiles" aria-label="Live readings"></div>
-      <div class="hero">
+      <!-- 1 · Readings (the classic page's four boxes) -->
+      <div class="grid4" id="readings" aria-label="Forecasts and observations"></div>
+
+      <!-- 2 · The prediction -->
+      <div class="grid2" style="margin-top:20px">
         <article class="card" id="card-today" aria-live="polite"></article>
         <article class="card" id="card-tomorrow" aria-live="polite"></article>
       </div>
 
-      <section aria-labelledby="h-cond">
-        <div class="sec-head"><div><h2 id="h-cond">What the sky is doing</h2><p>Live atmospheric readings behind today's number, and how likely the pick is to change before settlement.</p></div></div>
-        <div class="board"><div class="panel" id="atm"></div><div class="panel" id="flip"></div></div>
-      </section>
+      <!-- 3–6 · Reversal risk, live sources, atmosphere, Kalshi -->
+      <div class="stack">
+        <div class="panel" id="flip"></div>
+        <div class="grid2">
+          <div class="panel" id="sources"></div>
+          <div class="panel" id="stations"></div>
+        </div>
+        <div class="panel" id="atm"></div>
+        <div class="grid2">
+          <div class="panel" id="kalshi-today"></div>
+          <div class="panel" id="kalshi-tomorrow"></div>
+        </div>
+      </div>
 
+      <!-- 7 · Track record -->
       <section aria-labelledby="h-board">
         <div class="sec-head">
-          <div>
-            <h2 id="h-board">Is it beating the free forecasts?</h2>
-            <p>Every forecaster is graded on the same days, against the official climate report, on that day's real Kalshi buckets. Ours is the <em>first</em> call of the day — not the one that drifts toward the thermometer.</p>
-          </div>
-          <div class="seg" role="group" aria-label="Window" id="win">
+          <div><h2 id="h-board">Track record</h2><p>Model, AccuWeather and NWS graded on the same days, against the official high, on each day's real Kalshi buckets. The model is graded on its first call of the day.</p></div>
+          <div class="seg" role="group" aria-label="Window">
             <button type="button" data-win="last_30d">30 days</button>
             <button type="button" data-win="last_90d">90 days</button>
             <button type="button" data-win="all">All</button>
           </div>
         </div>
-        <div class="board" id="board"></div>
+        <div class="grid2" id="board"></div>
+        <div class="panel" id="calib" style="margin-top:20px"></div>
       </section>
 
+      <!-- 8 · Chart -->
       <section aria-labelledby="h-chart">
         <div class="sec-head">
-          <div><h2 id="h-chart">Forecast vs. what happened</h2><p>The official high each day against what the model, AccuWeather and NWS said the day before.</p></div>
-          <div class="seg" role="group" aria-label="Chart range" id="rng">
+          <div><h2 id="h-chart">Forecast vs. actual</h2><p>The official high each day against what the model, AccuWeather and NWS said the day before.</p></div>
+          <div class="seg" role="group" aria-label="Chart range">
             <button type="button" data-rng="30">30 days</button>
             <button type="button" data-rng="60">60 days</button>
             <button type="button" data-rng="180">6 months</button>
           </div>
         </div>
-        <div class="chartbox"><div class="readout" id="readout"></div><div id="chart"></div></div>
+        <div class="panel chartbox"><div class="readout" id="readout"></div><div id="chart"></div></div>
       </section>
 
+      <!-- 9 · Daily record -->
       <section aria-labelledby="h-recent">
-        <div class="sec-head"><div><h2 id="h-recent">Day by day</h2><p>The winning bucket, what the model said, and whether it — and each free forecast — landed in it.</p></div></div>
-        <div class="tablewrap"><table id="recent"><thead></thead><tbody></tbody></table></div>
+        <div class="sec-head"><div><h2 id="h-recent">Daily record</h2><p>The winning bucket, what the model said, and whether it — and each free forecast — landed in it.</p></div></div>
+        <div class="tablewrap framed"><table id="recent" style="min-width:720px"><thead></thead><tbody></tbody></table></div>
         <button type="button" class="ghost more" id="more">Show more days</button>
       </section>
 
@@ -287,11 +285,7 @@
 
     <footer>
       <span>Forecasts, not financial advice.</span>
-      <a href="/classic.html">Classic dashboard</a>
-      <a href="/changelog.html">Changelog</a>
-      <a href="/about.html">About</a>
-      <a href="/terms.html">Terms</a>
-      <a href="/privacy.html">Privacy</a>
+      <a href="/classic.html">Classic dashboard</a><a href="/changelog.html">Changelog</a><a href="/about.html">About</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a>
       <span class="sp" id="foot-gen"></span>
     </footer>
   </div>
@@ -307,30 +301,38 @@
     const RAW = "https://raw.githubusercontent.com/hwaheed13/nws-forecast-logger/main";
     const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
     const CITIES = {
-      nyc: { label: "New York City", place: "Central Park", station: "KNYC", tz: "America/New_York", tzAbbr: "ET",
+      nyc: { label: "New York City", place: "Central Park", station: "KNYC", tz: "America/New_York", tzAbbr: "ET", lat: 40.7834, lon: -73.965,
              series: "KXHIGHNY", prefix: "", kalshi: "https://kalshi.com/markets/kxhighny/highest-temperature-in-nyc" },
-      lax: { label: "Los Angeles", place: "LAX Airport", station: "KLAX", tz: "America/Los_Angeles", tzAbbr: "PT",
+      lax: { label: "Los Angeles", place: "LAX Airport", station: "KLAX", tz: "America/Los_Angeles", tzAbbr: "PT", lat: 33.94, lon: -118.39,
              series: "KXHIGHLAX", prefix: "lax_", kalshi: "https://kalshi.com/markets/kxhighlax/highest-temperature-in-los-angeles" },
     };
+    // Same sources and ids as consensus_model.MODELS.
+    const MODELS = { m_hrrr: ["ncep_hrrr_conus", "HRRR"], m_nbm: ["ncep_nbm_conus", "NBM blend"], m_gfs: ["gfs_global", "GFS"],
+      m_ecmwf: ["ecmwf_ifs025", "ECMWF"], m_ifs: ["ecmwf_ifs", "ECMWF hi-res"], m_aifs: ["ecmwf_aifs025_single", "ECMWF AI"],
+      m_icon: ["icon_seamless", "ICON"], m_gem: ["gem_global", "GEM"], m_hrdps: ["gem_hrdps_continental", "HRDPS"],
+      m_ukmo: ["ukmo_seamless", "UK Met"], m_arpege: ["meteofrance_seamless", "Météo-France"], m_jma: ["jma_seamless", "JMA"] };
+
     let city = CITIES[localStorage.getItem("selectedCity")] ? localStorage.getItem("selectedCity") : "nyc";
     let win = "last_30d", rng = 60, nDays = 14;
-    let state = { rows: [], market: {}, obs: null, board: null, meta: null, loadedAt: null };
+    const nudge = {};                       // dateISO → the user's °F adjustment
+    let state = { rows: [], market: {} };
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const deg = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d) + "°";
+    const pct = (v) => v == null ? "—" : Math.round(v * 100) + "%";
 
-    /* ---------- dates in the CITY's timezone (never the browser's) ---------- */
+    /* dates in the CITY's timezone, never the browser's */
     const isoIn = (tz, d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
     const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
-    const prettyDate = (iso, opts = { weekday: "short", month: "short", day: "numeric" }) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { ...opts, timeZone: "UTC" });
+    const prettyDate = (iso, o = { weekday: "short", month: "short", day: "numeric" }) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
     const clock = (ts, tz) => new Date(ts).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
 
-    /* ---------- buckets ----------
-       A bucket is {lo, hi} in whole °F; lo=null means "hi or below", hi=null "lo or above".
-       Rounding is half-up everywhere, the same rule the backend scores with. */
+    /* buckets: {lo, hi} whole °F; null = open-ended. Half-up rounding, as the backend scores. */
     const roundHalfUp = (x) => Math.floor(Number(x) + 0.5);
     const inBucket = (b, t) => (b.lo == null || t >= b.lo) && (b.hi == null || t <= b.hi);
     const bucketKey = (b) => b.lo == null ? `<=${b.hi}` : b.hi == null ? `>=${b.lo}` : `${b.lo}-${b.hi}`;
     const bucketText = (b) => b.lo == null ? `${b.hi}° or below` : b.hi == null ? `${b.lo}° or above` : `${b.lo}°–${b.hi}°`;
+    const bucketShort = (b) => b.lo == null ? `≤ ${b.hi}°` : b.hi == null ? `≥ ${b.lo}°` : `${b.lo}–${b.hi}°`;
     function parseKey(k) {
       let m;
       if ((m = /^<=(-?\d+)$/.exec(k))) return { lo: null, hi: +m[1] };
@@ -339,28 +341,32 @@
       return null;
     }
     const sortBuckets = (bs) => bs.sort((a, b) => (a.lo ?? -1e9) - (b.lo ?? -1e9));
-
-    /* The model stores P(high == N) under the label "N-(N+1)". Sum those into
-       each market bucket. */
-    function alignProbs(probs1f, buckets) {
-      const ints = Object.entries(probs1f || {}).map(([k, p]) => [parseInt(k, 10), Number(p)]).filter(([t, p]) => Number.isFinite(t) && p > 0);
-      const total = ints.reduce((s, [, p]) => s + p, 0) || 1;
+    /* The model stores P(high == N) under "N-(N+1)". The user's nudge shifts
+       the whole distribution (linear interpolation between degrees). */
+    function intProbs(probs1f, shift = 0) {
+      const base = new Map(Object.entries(probs1f || {}).map(([k, p]) => [parseInt(k, 10), Number(p)]).filter(([t, p]) => Number.isFinite(t) && p > 0));
+      if (!shift) return base;
+      const k = Math.floor(shift), f = shift - k, out = new Map();
+      for (const [t, p] of base) { out.set(t + k, (out.get(t + k) || 0) + p * (1 - f)); if (f) out.set(t + k + 1, (out.get(t + k + 1) || 0) + p * f); }
+      return out;
+    }
+    function alignProbs(probs1f, buckets, shift = 0) {
+      const ints = [...intProbs(probs1f, shift)], total = ints.reduce((s, [, p]) => s + p, 0) || 1;
       return buckets.map((b) => ints.reduce((s, [t, p]) => s + (inBucket(b, t) ? p : 0), 0) / total);
     }
 
-    /* ---------- data ---------- */
+    /* data */
     async function getJSON(url) { const r = await fetch(url, { cache: "no-store" }); if (!r.ok || r.status === 204) return null; return r.json(); }
+    const soft = (p) => Promise.resolve(p).catch(() => null);
     async function repoJSON(name) {
-      if (LOCAL) { try { const j = await getJSON(`/_repo/${name}`); if (j) return j; } catch {} }
-      try { return await getJSON(`${RAW}/${name}`); } catch { return null; }
+      if (LOCAL) { const j = await soft(getJSON(`/_repo/${name}`)); if (j) return j; }
+      return soft(getJSON(`${RAW}/${name}`));
     }
     async function loadMarket(dateISO) {
-      try {
-        const j = await getJSON(`/api/kalshi-live?date=${dateISO}&series=${CITIES[city].series}`);
-        if (!j || !Array.isArray(j.ranges)) return null;
-        const out = j.ranges.filter((r) => r.min != null || r.max != null).map((r) => ({ lo: r.min, hi: r.max, price: Number(r.prob) }));
-        return out.length ? sortBuckets(out) : null;
-      } catch { return null; }
+      const j = await soft(getJSON(`/api/kalshi-live?date=${dateISO}&series=${CITIES[city].series}`));
+      if (!j || !Array.isArray(j.ranges)) return null;
+      const out = j.ranges.filter((r) => r.min != null || r.max != null).map((r) => ({ lo: r.min, hi: r.max, price: Number(r.prob) }));
+      return out.length ? sortBuckets(out) : null;
     }
     function snapshotMarket(row) {
       let snap = row && row.kalshi_market_snapshot;
@@ -369,28 +375,34 @@
       const out = Object.entries(snap).map(([k, p]) => ({ ...parseKey(k), price: Number(p), stale: true })).filter((b) => b.lo !== undefined);
       return out.length ? sortBuckets(out) : null;
     }
-
+    async function loadModels(c, today, tomorrow) {
+      const ids = Object.values(MODELS).map((m) => m[0]).join(",");
+      const j = await soft(getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&start_date=${today}&end_date=${tomorrow}&daily=temperature_2m_max&models=${ids}&temperature_unit=fahrenheit&timezone=${encodeURIComponent(c.tz)}`));
+      if (!j || !j.daily) return null;
+      const out = {};
+      for (const [col, [id]] of Object.entries(MODELS)) { const v = j.daily[`temperature_2m_max_${id}`]; if (v) out[col] = v; }
+      return out;
+    }
     async function load() {
       const c = CITIES[city], today = isoIn(c.tz), tomorrow = addDays(today, 1);
       const cols = "target_date,lead_used,timestamp,ml_f,ml_bucket,ml_confidence,ml_bucket_probs,ml_bucket_canonical,ml_f_canonical,ml_version,nws_d0,nws_d1,accuweather,kalshi_market_snapshot";
-      const soft = (pr) => pr.catch(() => null);
-      const dsm = city === "nyc" ? soft(fetch("/api/nws-dsm?issuedby=NYC&site=NWS&product=DSM").then((r) => r.ok ? r.text() : null)) : Promise.resolve(null);
-      const [now, six, dsmTxt, atm, flip] = await Promise.all([
+      const [pred, snap, mT, mM, obs, now, six, dsmTxt, atm, flip, models, board, meta] = await Promise.all([
+        sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow]).not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
+        sb.from("prediction_logs").select("timestamp,atm_snapshot").eq("city", city).eq("target_date", today).eq("lead_used", "today_for_today").not("atm_snapshot", "is", null).order("timestamp", { ascending: false }).limit(1),
+        loadMarket(today), loadMarket(tomorrow),
+        soft(getJSON(`/api/nws-high-so-far?station=${c.station}&tz=${encodeURIComponent(c.tz)}`)),
         soft(getJSON(`/api/nws-current-temp?station=${c.station}`)),
         soft(getJSON(`/api/nws-6hr-json?station=${c.station}&tz=${encodeURIComponent(c.tz)}`)),
-        dsm, soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
+        city === "nyc" ? soft(fetch("/api/nws-dsm?issuedby=NYC&site=NWS&product=DSM").then((r) => r.ok ? r.text() : null)) : null,
+        soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
+        loadModels(c, today, tomorrow), repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
       ]);
-      const [pred, mT, mM, obs, board, meta] = await Promise.all([
-        sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow])
-          .not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
-        loadMarket(today), loadMarket(tomorrow),
-        getJSON(`/api/nws-high-so-far?station=${c.station}&tz=${encodeURIComponent(c.tz)}`).catch(() => null),
-        repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
-      ]);
-      state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, board, meta, today, tomorrow, loadedAt: new Date(), now, six, dsmTxt, atm, flip };
+      let s = snap.data && snap.data[0] ? snap.data[0].atm_snapshot : null;
+      if (typeof s === "string") { try { s = JSON.parse(s); } catch { s = null; } }
+      state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, now, six, dsmTxt, atm, flip, models,
+                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, today, tomorrow, loadedAt: new Date() };
       render();
     }
-
     /* Newest row = the live call. The FIRST recorded call is what gets graded. */
     function dayView(dateISO) {
       const rows = state.rows.filter((r) => r.target_date === dateISO);
@@ -400,156 +412,172 @@
       const market = state.market[dateISO] || snapshotMarket(rows.find((r) => r.kalshi_market_snapshot)) || null;
       return { rows, latest, firstCall, market };
     }
+    const obsHigh = () => { const o = state.obs; if (!o || o.highF == null) return null; const night = o.overnightMaxF != null && o.overnightMaxF > o.highF; return { v: night ? o.overnightMaxF : o.highF, at: night ? o.overnightMaxAt : o.atISO }; };
+    function parseDSM(txt) {      // "KNYC DS 1600 01/12 491459/ 420806//" → max 49 at 14:59
+      const m = txt && /\bDS\s+\d{4}\s+\d\d\/\d\d\s+(-?\d{2,3})(\d{2})(\d{2})\//.exec(txt.replace(/<[^>]+>/g, " "));
+      if (!m) return null; const h = +m[2];
+      return { max: +m[1], at: `${((h + 11) % 12) + 1}:${m[3]} ${h >= 12 ? "PM" : "AM"}` };
+    }
 
-    /* ---------- render ---------- */
+    /* 1 · readings */
+    function renderReadings() {
+      const c = CITIES[city], t = dayView(state.today), m = dayView(state.tomorrow), d = parseDSM(state.dsmTxt), oh = obsHigh();
+      const fc = (v, isToday) => { const r = v && v.latest; const nws = r ? (isToday ? (r.nws_d0 ?? r.nws_d1) : (r.nws_d1 ?? r.nws_d0)) : null;
+        return `<div class="big">${deg(nws)}<small>NWS</small></div><div class="minis"><span>AccuWeather <b>${deg(r && r.accuweather)}</b></span><span>Model <b>${deg(r && r.ml_f, 1)}</b></span></div>`; };
+      $("readings").innerHTML = `
+        <div class="box"><h3>Today's forecast</h3>${fc(t, true)}</div>
+        <div class="box"><h3>${d ? "Daily summary high" : "High so far"}</h3><div class="big">${d ? deg(d.max) : deg(oh && oh.v, 1)}<small>${d ? esc(d.at) : oh && oh.at ? esc(clock(oh.at, c.tz)) : ""}</small></div>
+          <div class="minis">${d && oh ? `<span>Station high so far <b>${deg(oh.v, 1)}</b></span>` : `<span>${c.station} · preliminary until the climate report</span>`}</div></div>
+        <div class="box"><h3>Observed</h3><div class="big">${deg(state.now && state.now.currentF)}<small>now</small></div>
+          <div class="minis"><span>6-hour max <b>${deg(state.six && state.six.value)}</b></span>${state.six && state.six.time ? `<span>${esc(state.six.time)}</span>` : ""}</div></div>
+        <div class="box"><h3>Tomorrow's forecast</h3>${fc(m, false)}</div>`;
+    }
+
+    /* 2 · prediction cards */
     function renderCard(el, title, dateISO) {
       const c = CITIES[city], v = dayView(dateISO), isToday = dateISO === state.today;
-      const head = (chip) => `<div class="eyebrow"><span>${title}</span><span class="when">${esc(prettyDate(dateISO))}</span>${chip}</div>`;
-      if (!v) {
-        el.innerHTML = head(`<span class="chip">Waiting</span>`) + `<div class="empty">No model call for ${esc(prettyDate(dateISO))} yet. ${isToday ? "It normally posts before sunrise." : `Tomorrow's first call posts once the Kalshi market opens (about 10 AM ${c.tzAbbr}).`}</div>`;
-        return;
-      }
-      const r = v.latest, point = Number(r.ml_f);
+      const head = (chip) => `<div class="eyebrow"><span>${title}'s prediction</span><span class="when">${esc(prettyDate(dateISO))}</span>${chip}</div>`;
+      if (!v) { el.innerHTML = head(`<span class="chip">Waiting</span>`) + `<div class="empty">No model call for ${esc(prettyDate(dateISO))} yet. ${isToday ? "It normally posts before sunrise." : `Tomorrow's first call posts once the Kalshi market opens (about 10 AM ${c.tzAbbr}).`}</div>`; return; }
+      const r = v.latest, shift = nudge[dateISO] || 0, point = Number(r.ml_f) + shift;
       const ageMin = (Date.now() - new Date(r.timestamp)) / 60000;
       const chip = ageMin > 240 ? `<span class="chip warn">Updated ${Math.round(ageMin / 60)}h ago</span>` : `<span class="chip live">Updated ${esc(clock(r.timestamp, c.tz))} ${c.tzAbbr}</span>`;
-
-      let buckets = v.market, body = "";
-      // Once Kalshi prices one bucket at ~$1 the day is decided: say so, and
-      // grade the call, instead of presenting stale odds as if still open.
+      const buckets = v.market;
       const settled = buckets && !buckets[0].stale ? buckets.find((b) => b.price >= 0.97) : null;
+      let body = "", outcome = "", note = "";
       if (!buckets) {
-        // No market listing: show the model's own best 2°F bucket around the point.
-        const t = roundHalfUp(point);
-        body = `<div class="pick"><div class="bucket">${point.toFixed(1)}<small>°F</small></div></div>
-                <div class="sub">Kalshi buckets for this day aren't listed yet — showing the point estimate (rounds to <b>${t}°</b>).</div>`;
+        body = `<div class="pick"><div class="bucket">${point.toFixed(1)}<small>°F</small></div></div><div class="sub">Kalshi buckets for this day aren't listed yet — showing the point estimate (rounds to <b>${roundHalfUp(point)}°</b>).</div>`;
       } else {
-        const p = alignProbs(r.ml_bucket_probs, buckets);
-        const hasProbs = p.some((x) => x > 0);
-        let top = buckets.findIndex((b) => bucketKey(b) === r.ml_bucket);
-        if (top < 0 || (hasProbs && p[top] === 0)) top = hasProbs ? p.indexOf(Math.max(...p)) : buckets.findIndex((b) => inBucket(b, roundHalfUp(point)));
+        const p = alignProbs(r.ml_bucket_probs, buckets, shift), has = p.some((x) => x > 0);
+        let top = shift ? -1 : buckets.findIndex((b) => bucketKey(b) === r.ml_bucket);
+        if (top < 0 || (has && p[top] === 0)) top = has ? p.indexOf(Math.max(...p)) : buckets.findIndex((b) => inBucket(b, roundHalfUp(point)));
         const order = p.map((x, i) => [x, i]).filter(([, i]) => i !== top).sort((a, b) => b[0] - a[0]);
         const runner = order.length && order[0][0] >= 0.05 ? order[0] : null;
-        const max = Math.max(...p, ...buckets.map((b) => b.price || 0), 0.01);
-        const b0 = buckets[top];
-        body = `<div class="pick">
-            <div class="bucket">${esc(bucketText(b0))}</div>
-            ${hasProbs ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}
-          </div>
-          <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> at ${Math.round(runner[0] * 100)}%` : ""}</div>
+        const max = Math.max(...p, ...buckets.map((b) => b.price || 0), 0.01), n20 = Math.round(p[top] * 20);
+        body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}</div>
+          <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%)` : ""}</div>
           <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
-            ${buckets.map((b, i) => {
-              const edge = hasProbs && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
-              return `<div class="row${i === top ? " top" : ""}" role="row">
-                <span class="lab">${esc(b.lo == null ? `≤ ${b.hi}°` : b.hi == null ? `≥ ${b.lo}°` : `${b.lo}–${b.hi}°`)}</span>
+            ${buckets.map((b, i) => { const edge = has && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
+              return `<div class="row${i === top ? " top" : ""}" role="row"><span class="lab">${esc(bucketShort(b))}</span>
                 <span class="track"><span class="bar" style="width:${(p[i] / max * 100).toFixed(1)}%"></span>${b.price != null ? `<span class="tick" style="left:${(b.price / max * 100).toFixed(1)}%"></span>` : ""}</span>
-                <span class="num">${hasProbs ? Math.round(p[i] * 100) + "%" : "—"}</span>
-                <span class="num mkt">${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}</span>
-                <span class="edge ${edge > 2 ? "pos" : edge < -2 ? "neg" : ""}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge}</span>
-              </div>`;
-            }).join("")}
+                <span class="num">${has ? Math.round(p[i] * 100) + "%" : "—"}</span><span class="num mkt">${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}</span>
+                <span class="edge ${edge > 2 ? "pos" : edge < -2 ? "neg" : ""}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge}</span></div>`; }).join("")}
           </div>
-          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − market, in points</span></div>`;
-      }
-
-      const nws = r.nws_d0 ?? r.nws_d1, accu = r.accuweather;
-      const facts = [];
-      if (nws != null) facts.push(`<div class="fact"><span>NWS</span><b>${Math.round(nws)}°</b></div>`);
-      if (accu != null) facts.push(`<div class="fact"><span>AccuWeather</span><b>${Math.round(accu)}°</b></div>`);
-      if (isToday && state.obs && state.obs.highF != null) {
-        // The endpoint reports the daytime high and the pre-dawn max separately;
-        // on overnight-peak days the pre-dawn reading IS the day's high.
-        const o = state.obs, night = o.overnightMaxF != null && o.overnightMaxF > o.highF;
-        const hi = night ? o.overnightMaxF : o.highF, at = night ? o.overnightMaxAt : o.atISO;
-        facts.push(`<div class="fact"><span>Observed high so far</span><b>${Number(hi).toFixed(1)}°</b>${at ? `<em>${esc(clock(at, c.tz))}</em>` : ""}</div>`);
-      }
-      let note = "";
-      const fc = v.firstCall;
-      if (fc && buckets) {
-        const fb = buckets.find((b) => bucketKey(b) === fc.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(fc.ml_f_canonical)));
-        const cur = buckets.find((b) => bucketKey(b) === r.ml_bucket);
-        if (fb && cur && bucketKey(fb) !== bucketKey(cur)) {
-          note = `<div class="note">First call of the day was <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F). The scoreboard grades that first call, not this update.</div>`;
+          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − price, before fees. A gap is a hypothesis, not a sure thing.</span></div>`;
+        if (settled) {
+          const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
+          const graded = firstB || buckets[top], hit = bucketKey(graded) === bucketKey(settled);
+          outcome = `<div class="outcome ${hit ? "w" : "l"}"><b>${hit ? "Hit" : "Miss"}.</b> The market has settled on <b>${esc(bucketText(settled))}</b>; ${firstB ? "the first call" : "the call"} was ${esc(bucketText(graded))}.</div>`;
+        } else if (v.firstCall && !shift) {
+          const fc = v.firstCall, fb = buckets.find((b) => bucketKey(b) === fc.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(fc.ml_f_canonical)));
+          if (fb && bucketKey(fb) !== bucketKey(buckets[top])) note = `<div class="note">First call of the day was <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F). The track record grades that first call, not this update.</div>`;
         }
       }
-      let outcome = "";
-      if (settled) {
-        const mine = buckets.find((b) => bucketKey(b) === r.ml_bucket) || buckets.find((b) => inBucket(b, roundHalfUp(point)));
-        const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
-        const graded = firstB || mine, hit = graded && bucketKey(graded) === bucketKey(settled);
-        outcome = `<div class="outcome ${hit ? "w" : "l"}"><b>${hit ? "Hit" : "Miss"}.</b> The market has settled on <b>${esc(bucketText(settled))}</b>; ${firstB ? "the first call" : "the call"} was ${esc(bucketText(graded))}.</div>`;
-      }
-      el.innerHTML = head(settled ? `<span class="chip">Decided</span>` : chip) + outcome + body + (facts.length ? `<div class="facts">${facts.join("")}</div>` : "") + (settled ? "" : note);
+      const slider = buckets && !settled ? `<div class="nudge"><label for="n-${dateISO}">Think it runs warmer or cooler?</label>
+          <input type="range" id="n-${dateISO}" min="-3" max="3" step="0.5" value="${shift}" data-nudge="${dateISO}" aria-label="Adjust the model's estimate in degrees">
+          <span><b>${shift > 0 ? "+" : ""}${shift.toFixed(1)}°F</b>${shift ? ` <button type="button" class="ghost" data-reset="${dateISO}">Reset</button>` : ""}</span></div>` : "";
+      el.innerHTML = head(settled ? `<span class="chip">Decided</span>` : chip) + outcome + body + slider + note;
     }
 
-    const deg = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d) + "°";
-    function parseDSM(txt) {
-      // "KNYC DS 1600 01/12 491459/ 420806//" → max 49 at 14:59, min 42 at 08:06
-      const m = txt && /\bDS\s+\d{4}\s+\d\d\/\d\d\s+(-?\d{2,3})(\d{2})(\d{2})\//.exec(txt.replace(/<[^>]+>/g, " "));
-      if (!m) return null;
-      const h = +m[2], ampm = h >= 12 ? "PM" : "AM";
-      return { max: +m[1], at: `${((h + 11) % 12) + 1}:${m[3]} ${ampm}` };
-    }
-    function renderTiles() {
-      const c = CITIES[city], t = dayView(state.today), m = dayView(state.tomorrow), o = state.obs, tiles = [];
-      const tile = (label, val, sub = "", key = false) => tiles.push(`<div class="tile${key ? " key" : ""}"><span>${label}</span><b>${val}</b><em>${sub || "&nbsp;"}</em></div>`);
-      const lead = (v) => { if (!v || !v.market) return null; const b = [...v.market].sort((a, b2) => (b2.price || 0) - (a.price || 0))[0]; return b && b.price != null ? b : null; };
-      if (state.now?.currentF != null) tile("Temperature now", deg(state.now.currentF, 0), c.station);
-      if (o?.highF != null) {
-        const night = o.overnightMaxF != null && o.overnightMaxF > o.highF;
-        tile("High so far today", deg(night ? o.overnightMaxF : o.highF, 1), (night ? o.overnightMaxAt : o.atISO) ? `at ${esc(clock(night ? o.overnightMaxAt : o.atISO, c.tz))}` : "");
-      }
-      if (state.six?.value != null) tile("6-hour max", deg(state.six.value), esc(state.six.time || ""));
-      const d = parseDSM(state.dsmTxt);
-      if (d) tile("Daily summary high", deg(d.max), `NWS DSM · ${d.at}`);
-      if (t) {
-        const r = t.latest;
-        tile("Model · today", deg(r.ml_f, 1), "point estimate", true);
-        if ((r.nws_d0 ?? r.nws_d1) != null) tile("NWS · today", deg(r.nws_d0 ?? r.nws_d1));
-        if (r.accuweather != null) tile("AccuWeather · today", deg(r.accuweather));
-        const b = lead(t); if (b) tile("Kalshi leader · today", esc(b.lo == null ? `≤ ${b.hi}°` : b.hi == null ? `≥ ${b.lo}°` : `${b.lo}–${b.hi}°`), `${Math.round(b.price * 100)}¢`);
-      }
-      if (m) {
-        const r = m.latest;
-        tile("Model · tomorrow", deg(r.ml_f, 1), "point estimate", true);
-        if ((r.nws_d1 ?? r.nws_d0) != null) tile("NWS · tomorrow", deg(r.nws_d1 ?? r.nws_d0));
-        if (r.accuweather != null) tile("AccuWeather · tomorrow", deg(r.accuweather));
-        const b = lead(m); if (b) tile("Kalshi leader · tomorrow", esc(b.lo == null ? `≤ ${b.hi}°` : b.hi == null ? `≥ ${b.lo}°` : `${b.lo}–${b.hi}°`), `${Math.round(b.price * 100)}¢`);
-      }
-      $("tiles").innerHTML = tiles.join("");
+    /* 3 · reversal risk */
+    function renderFlip() {
+      const f = state.flip, kv = (l, v, s = "") => `<div><span>${l}</span><b>${v}</b>${s ? `<em>${s}</em>` : ""}</div>`;
+      if (!f || !f.flip_risk) { $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Unavailable right now.</div>`; return; }
+      const h = f.history || {}, sig = (f.signals || []).slice(0, 6), pc = (v) => v == null ? "—" : Math.round(v * (v <= 1 ? 100 : 1)) + "%";
+      $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Will today's pick change before settlement?</div><div class="kv">
+        ${kv("Pick flips", `<span class="risk ${esc(f.flip_risk.level)}">${esc(f.flip_risk.level)}</span>`, esc(f.flip_risk.summary || ""))}
+        ${kv("High blows past the bucket", `<span class="risk ${esc(f.blow_past_risk?.level || "")}">${esc(f.blow_past_risk?.level || "—")}</span>`)}
+        ${kv("Past flip rate", pc(h.flip_rate), h.days_sampled ? `${h.days_sampled} days sampled` : "no history yet")}
+        ${kv("First call held up", pc(h.canonical_win_pct))}
+      </div>${sig.length ? `<ul class="signals">${sig.map((x) => `<li>${esc(typeof x === "string" ? x : (x.label || x.name || x.summary || JSON.stringify(x)))}</li>`).join("")}</ul>` : ""}`;
     }
 
-    function renderConditions() {
-      const a = state.atm, f = state.flip;
-      const kv = (label, val, sub = "") => `<div><span>${label}</span><b>${val}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
-      if (!a || !a.current) $("atm").innerHTML = `<h3>Atmosphere</h3><div class="cap">Live atmospheric readings are unavailable right now.</div>`;
+    /* 4 · live sources: what every input says, and how much the model trusts it */
+    function renderSources() {
+      const m = state.meta, mod = state.models, t = dayView(state.today), tm = dayView(state.tomorrow);
+      const bias = m?.anchor_bias_f || {}, wt = m?.anchor_weights || {}, maxW = Math.max(0.01, ...Object.values(wt));
+      const lean = (b) => b == null ? `<span class="muted">—</span>` : Math.abs(b) < 0.3 ? `<span class="muted">on target</span>` : `<span class="lean ${b < 0 ? "cold" : "warm"}">${Math.abs(b).toFixed(1)}° ${b < 0 ? "cold" : "warm"}</span>`;
+      const num = (a) => deg(a, a != null && a % 1 ? 1 : 0);
+      const row = (name, a, b, key, cls = "") => `<tr class="${cls}"><td>${name}</td><td>${num(a)}</td><td>${num(b)}</td><td>${lean(bias[key])}</td><td style="text-align:left">${wt[key] != null ? `<span class="wbar" style="width:${(wt[key] / maxW * 60).toFixed(0)}px"></span>` : ""}</td></tr>`;
+      const rows = [], tl = t && t.latest, ml = tm && tm.latest;
+      rows.push(row("NWS", tl ? (tl.nws_d0 ?? tl.nws_d1) : null, ml ? (ml.nws_d1 ?? ml.nws_d0) : null, "nws_d1", "pub"));
+      rows.push(row("AccuWeather", tl && tl.accuweather, ml && ml.accuweather, "accu_d1", "pub"));
+      Object.entries(MODELS).filter(([k]) => !m || (m.inputs || []).includes(k)).sort((a, b) => (wt[b[0]] || 0) - (wt[a[0]] || 0))
+        .forEach(([k, [, name]]) => rows.push(row(name, mod && mod[k] ? mod[k][0] : null, mod && mod[k] ? mod[k][1] : null, k)));
+      $("sources").innerHTML = `<h3>Live data sources</h3><div class="cap">What each forecast says, how it has been running lately at this station, and how much weight the model gives it</div>
+        <div class="tablewrap"><table><thead><tr><th>Source</th><th>Today</th><th>Tomorrow</th><th>Lately runs</th><th style="text-align:left">Weight</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+    }
+    function renderStations() {
+      const s = state.snap, c = CITIES[city], kv = (l, v, e = "") => `<div><span>${l}</span><b>${v}</b>${e ? `<em>${e}</em>` : ""}</div>`;
+      if (!s) { $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">No station snapshot for today yet.</div>`; return; }
+      const cells = [], at = (k) => s[k] ? esc(clock(s[k], c.tz)) : "", sign = (v, d = 1) => `${Number(v) > 0 ? "+" : ""}${Number(v).toFixed(d)}`;
+      if (s.obs_snap_temp != null) cells.push(kv(c.station, deg(s.obs_snap_temp, 1), at(`obs_snap_${c.station.toLowerCase()}_obs_at`) || "official station"));
+      Object.keys(s).filter((k) => /^obs_snap_k[a-z]{3}$/.test(k) && s[k] != null && k !== `obs_snap_${c.station.toLowerCase()}`).sort().forEach((k) => cells.push(kv(k.slice(9).toUpperCase(), deg(s[k], 1), at(`${k}_obs_at`))));
+      if (s.obs_snap_manh_temp != null) cells.push(kv("Manhattan mesonet", deg(s.obs_snap_manh_temp, 1)));
+      if (s.obs_snap_max_so_far != null) cells.push(kv("Max so far", deg(s.obs_snap_max_so_far, 1)));
+      if (s.obs_snap_heating_rate != null) cells.push(kv("Heating rate", `${sign(s.obs_snap_heating_rate)}°/hr`));
+      if (s.obs_coastal_vs_inland != null) cells.push(kv("Coast vs inland", `${sign(s.obs_coastal_vs_inland)}°`));
+      if (s.obs_snap_wind_speed != null) cells.push(kv("Wind", `${Math.round(s.obs_snap_wind_speed)} mph`));
+      $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">Observations feeding the model, as of ${state.snapAt ? esc(clock(state.snapAt, c.tz)) + " " + c.tzAbbr : "its last run"}</div><div class="kv">${cells.join("") || `<div class="muted">No readings in the latest snapshot.</div>`}</div>`;
+    }
+
+    /* 5 · atmosphere */
+    function renderAtm() {
+      const a = state.atm, kv = (l, v, s = "") => `<div><span>${l}</span><b>${v}</b>${s ? `<em>${s}</em>` : ""}</div>`;
+      if (!a || !a.current) { $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Unavailable right now.</div>`; return; }
+      const cu = a.current, pk = a.peak_heating || {}, pr = a.precip_forecast || {}, mo = a.morning || {};
+      $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Now, and the forecast for this afternoon's peak-heating window</div><div class="kv">
+        ${kv("Cloud cover", cu.cloud_cover_now != null ? Math.round(cu.cloud_cover_now) + "%" : "—", pk.cloud_cover_pct != null ? `peak window ${Math.round(pk.cloud_cover_pct)}%` : "")}
+        ${kv("Sunshine", cu.solar_now_wm2 != null ? Math.round(cu.solar_now_wm2) + " W/m²" : "—", pk.solar_peak_wm2 != null ? `peak ${Math.round(pk.solar_peak_wm2)} W/m²` : "")}
+        ${kv("Wind", cu.wind_mph != null ? `${esc(cu.wind_dir_card || "")} ${Math.round(cu.wind_mph)} mph` : "—", cu.sea_breeze ? "sea breeze" : "no sea breeze")}
+        ${kv("Dew point", deg(cu.dewpoint_now), pk.dewpoint_mean != null ? `peak window ${deg(pk.dewpoint_mean)}` : "")}
+        ${kv("Air at 925 mb", deg(cu.temp_925hPa_now, 1), pk.temp_925hPa != null ? `peak window ${deg(pk.temp_925hPa, 1)}` : "")}
+        ${kv("Air at 850 mb", deg(cu.temp_850hPa_now, 1), pk.warm_advection ? `${esc(pk.warm_advection)} advection` : "")}
+        ${kv("Mixing height", pk.bl_height_max_m != null ? Math.round(pk.bl_height_max_m).toLocaleString() + " m" : "—", esc(pk.bl_category || ""))}
+        ${kv("Rain rest of day", pr.max_prob_rest_pct != null ? `${Math.round(pr.max_prob_rest_pct)}% chance` : "—")}
+        ${kv("6 AM temperature", deg(mo.temp_6am, 1))}</div>`;
+    }
+
+    /* 6 · Kalshi */
+    function renderKalshi(el, title, dateISO) {
+      const c = CITIES[city], v = dayView(dateISO), mk = (v && v.market) || state.market[dateISO];
+      if (!mk) { el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">Market not listed yet.</div>`; return; }
+      const lead = [...mk].sort((a, b) => (b.price || 0) - (a.price || 0))[0];
+      let mine = "", same = null;
+      if (v) { const p = alignProbs(v.latest.ml_bucket_probs, mk), i = p.indexOf(Math.max(...p)), b = mk[i];
+        if (b && p[i] > 0) { const e = b.price != null ? Math.round((p[i] - b.price) * 100) : null; same = bucketKey(b) === bucketKey(lead);
+          mine = `<div><span>Model's pick</span><b>${esc(bucketShort(b))}</b><em>${pct(p[i])} vs ${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}${e == null ? "" : ` · edge ${e > 0 ? "+" : ""}${e}`}</em></div>`; } }
+      el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">${esc(prettyDate(dateISO))} · <a href="${c.kalshi}" target="_blank" rel="noopener">open market ↗</a></div>
+        <div class="kv"><div><span>Market leader</span><b>${esc(bucketShort(lead))}</b><em>${Math.round((lead.price || 0) * 100)}¢${lead.stale ? " at time of call" : ""}</em></div>${mine}
+        <div><span>Model vs market</span><b>${same == null ? "—" : same ? "Same bucket" : "Disagree"}</b></div></div>`;
+    }
+
+    /* 7 · track record */
+    function renderBoard() {
+      const el = $("board"), sbd = state.board;
+      if (!sbd || !sbd.windows) { el.innerHTML = `<div class="panel"><div class="cap">Track record not published yet — it is rebuilt every night.</div></div>`; }
       else {
-        const cu = a.current, pk = a.peak_heating || {}, pr = a.precip_forecast || {}, mo = a.morning || {};
-        $("atm").innerHTML = `<h3>Atmosphere</h3><div class="cap">Now, and the forecast for this afternoon's peak-heating window</div><div class="kv">
-          ${kv("Cloud cover now", cu.cloud_cover_now != null ? Math.round(cu.cloud_cover_now) + "%" : "—", pk.cloud_cover_pct != null ? `peak window ${Math.round(pk.cloud_cover_pct)}%` : "")}
-          ${kv("Sunshine now", cu.solar_now_wm2 != null ? Math.round(cu.solar_now_wm2) + " W/m²" : "—", pk.solar_peak_wm2 != null ? `peak ${Math.round(pk.solar_peak_wm2)} W/m²` : "")}
-          ${kv("Wind", cu.wind_mph != null ? `${esc(cu.wind_dir_card || "")} ${Math.round(cu.wind_mph)} mph` : "—", cu.sea_breeze ? "sea breeze" : "no sea breeze")}
-          ${kv("Dew point", deg(cu.dewpoint_now), pk.dewpoint_mean != null ? `peak window ${deg(pk.dewpoint_mean)}` : "")}
-          ${kv("Air at 925 mb", deg(cu.temp_925hPa_now, 1), pk.temp_925hPa != null ? `peak window ${deg(pk.temp_925hPa, 1)}` : "")}
-          ${kv("Air at 850 mb", deg(cu.temp_850hPa_now, 1), pk.warm_advection ? `${esc(pk.warm_advection)} advection` : "")}
-          ${kv("Mixing height", pk.bl_height_max_m != null ? Math.round(pk.bl_height_max_m).toLocaleString() + " m" : "—", esc(pk.bl_category || ""))}
-          ${kv("Rain rest of day", pr.max_prob_rest_pct != null ? `${Math.round(pr.max_prob_rest_pct)}% chance` : "—")}
-          ${kv("6 AM temperature", deg(mo.temp_6am, 1))}
-        </div>`;
+        const w = sbd.windows[win] || {}, bt = w.v17_backtest;
+        const rows = [["ours", "Our model", "first call, as served", w.production_ml], ["", "AccuWeather", "day-before forecast", w.accuweather_day_before], ["", "NWS", "day-before forecast", w.nws_day_before]];
+        if (bt && bt.n) rows.push(["next", "New model (v17)", `backtest on ${bt.n} of these days`, bt]);
+        const maxHit = Math.max(0.01, ...rows.map((r) => r[3]?.bucket_hit || 0)), maxMae = Math.max(0.01, ...rows.map((r) => r[3]?.mae || 0));
+        const line = (cls, name, sub, val, frac) => `<div class="contender ${cls}"><div class="name">${name}<small>${sub}</small></div><div class="track"><span class="bar" style="width:${(frac * 100).toFixed(1)}%"></span></div><div class="val">${val}</div></div>`;
+        const ours = w.production_ml || {}, best = Math.max(w.accuweather_day_before?.bucket_hit || 0, w.nws_day_before?.bucket_hit || 0);
+        let verdict = "";
+        if (ours.n) { const d = Math.round((ours.bucket_hit - best) * 100);
+          verdict = d >= 2 ? `<b>Ahead.</b> The served model picked the winning bucket ${d} points more often than the best free forecast.` : d <= -2 ? `<b>Behind.</b> The served model picked the winning bucket ${-d} points less often than the best free forecast over this window.` : `<b>Level.</b> The served model and the best free forecast are within 2 points.`;
+          if (bt && bt.n && bt.bucket_hit > ours.bucket_hit + 0.02) verdict += ` The v17 model that replaced it would have hit ${pct(bt.bucket_hit)} on these days in a backtest; its row becomes "Our model" as it accumulates served days.`; }
+        el.innerHTML = `<div class="panel"><h3>Winning-bucket hit rate</h3><div class="cap">${w.n_common_days || 0} settled days · higher is better</div>
+            ${rows.map((r) => line(r[0], r[1], r[2], pct(r[3]?.bucket_hit), (r[3]?.bucket_hit || 0) / maxHit)).join("")}<div class="verdict">${verdict || "Not enough settled days in this window yet."}</div></div>
+          <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
+            ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F, so even a very good day-ahead forecast lands in the winning bucket a little under half the time.</div></div>`;
       }
-      if (!f || !f.flip_risk) $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Reversal-risk signals are unavailable right now.</div>`;
-      else {
-        const h = f.history || {}, sig = (f.signals || []).slice(0, 5);
-        const pc = (v) => v == null ? "—" : Math.round(v * (v <= 1 ? 100 : 1)) + "%";
-        $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Will today's pick change before settlement?</div><div class="kv">
-          ${kv("Pick flips", `<span class="risk ${esc(f.flip_risk.level)}">${esc(f.flip_risk.level)}</span>`, esc(f.flip_risk.summary || ""))}
-          ${kv("High blows past it", `<span class="risk ${esc(f.blow_past_risk?.level || "")}">${esc(f.blow_past_risk?.level || "—")}</span>`)}
-          ${kv("Past flip rate", pc(h.flip_rate), h.days_sampled ? `${h.days_sampled} days sampled` : "")}
-          ${kv("First call won", pc(h.canonical_win_pct))}
-        </div>${sig.length ? `<ul class="signals">${sig.map((x) => `<li>${esc(typeof x === "string" ? x : (x.label || x.name || x.summary || JSON.stringify(x)))}</li>`).join("")}</ul>` : ""}`;
-      }
+      const cal = state.meta?.calibration || [];
+      $("calib").innerHTML = `<h3>Can you trust the percentages?</h3><div class="cap">When the model gave its pick about this chance, how often the pick won — measured on days it had not seen</div>` +
+        (cal.length ? `<div class="calib">${cal.map((b) => `<div><div class="pair"><i class="s" style="height:${(b.said * 130).toFixed(0)}px"></i><i class="h" style="height:${(b.happened * 130).toFixed(0)}px"></i></div>Said <b>${pct(b.said)}</b><br>Won <b>${pct(b.happened)}</b><br><span class="muted">${b.n} days</span></div>`).join("")}</div>` : `<div class="muted">Published after the next nightly retrain.</div>`);
     }
 
+    /* 8 · chart */
     function renderChart() {
       const all = state.board?.daily || [], days = all.slice(-rng), box = $("chart");
       document.querySelectorAll("[data-rng]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.rng === rng)));
@@ -563,17 +591,12 @@
       const step = (hi - lo) > 40 ? 10 : 5, grid = [];
       for (let v = lo; v <= hi; v += step) grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}°</text>`);
       const every = Math.ceil(days.length / 8), xl = days.map((r, i) => i % every === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(prettyDate(r.date, { month: "short", day: "numeric" }))}</text>` : "").join("");
-      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Official high versus day-before forecasts">
-        <g class="grid axis">${grid.join("")}${xl}</g>
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Official high versus day-before forecasts"><g class="axis">${grid.join("")}${xl}</g>
         ${series.map(([k, , col, w]) => `<path d="${path(k)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
-        <line id="guide" y1="${T}" y2="${H - B}" stroke="var(--line-2)" stroke-dasharray="3 3" visibility="hidden"/>
-        <rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
+        <line id="guide" y1="${T}" y2="${H - B}" stroke="var(--line-2)" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
       const legend = series.slice().reverse().map(([, n, col]) => `<span><i class="key-line" style="background:${col}"></i>${n}</span>`).join("");
-      const show = (i) => {
-        if (i == null) { $("readout").innerHTML = legend; return; }
-        const r = days[i];
-        $("readout").innerHTML = `<b>${esc(prettyDate(r.date))}</b>` + series.slice().reverse().map(([k, n, col]) => `<span><i class="key-line" style="background:${col}"></i>${n} <b>${deg(r[k], r[k] % 1 ? 1 : 0)}</b></span>`).join("");
-      };
+      const show = (i) => { if (i == null) { $("readout").innerHTML = legend; return; } const r = days[i];
+        $("readout").innerHTML = `<b>${esc(prettyDate(r.date))}</b>` + series.slice().reverse().map(([k, n, col]) => `<span><i class="key-line" style="background:${col}"></i>${n} <b>${deg(r[k], r[k] != null && r[k] % 1 ? 1 : 0)}</b></span>`).join(""); };
       show(null);
       const svg = box.querySelector("svg"), guide = svg.querySelector("#guide");
       const at = (ev) => { const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * W; return Math.max(0, Math.min(days.length - 1, Math.round((px - L) / (W - L - R) * (days.length - 1)))); };
@@ -581,42 +604,10 @@
       svg.addEventListener("pointerleave", () => { guide.setAttribute("visibility", "hidden"); show(null); });
     }
 
-    const pct = (v) => v == null ? "—" : Math.round(v * 100) + "%";
-    function renderBoard() {
-      const el = $("board"), sbd = state.board;
-      if (!sbd || !sbd.windows) { el.innerHTML = `<div class="panel"><div class="cap">Scoreboard not published yet — it is rebuilt every night.</div></div>`; return; }
-      const w = sbd.windows[win] || {};
-      const rows = [
-        ["ours", "Our model", "first call, as served", w.production_ml],
-        ["", "AccuWeather", "day-before forecast", w.accuweather_day_before],
-        ["", "NWS", "day-before forecast", w.nws_day_before],
-      ];
-      const bt = w.v17_backtest;
-      if (bt && bt.n) rows.push(["next", "New model (v17)", `backtest on ${bt.n} of these days`, bt]);
-      const maxHit = Math.max(0.01, ...rows.map((r) => r[3]?.bucket_hit || 0));
-      const maxMae = Math.max(0.01, ...rows.map((r) => r[3]?.mae || 0));
-      const line = (cls, name, sub, val, frac) => `<div class="contender ${cls}"><div class="name">${name}<small>${sub}</small></div><div class="track"><span class="bar" style="width:${(frac * 100).toFixed(1)}%"></span></div><div class="val">${val}</div></div>`;
-      const ours = w.production_ml || {}, best = Math.max(w.accuweather_day_before?.bucket_hit || 0, w.nws_day_before?.bucket_hit || 0);
-      let verdict = "";
-      if (ours.n) {
-        const d = Math.round((ours.bucket_hit - best) * 100);
-        verdict = d >= 2 ? `<b>Ahead.</b> The served model picked the winning bucket ${d} points more often than the best free forecast.`
-          : d <= -2 ? `<b>Behind.</b> The served model picked the winning bucket ${-d} points less often than the best free forecast over this window.`
-          : `<b>Level.</b> The served model and the best free forecast are within 2 points.`;
-        if (bt && bt.n && bt.bucket_hit > ours.bucket_hit + 0.02) verdict += ` The v17 model that replaced it would have hit ${pct(bt.bucket_hit)} on these days in a walk-forward backtest; its row becomes "Our model" as it accumulates served days.`;
-      }
-      el.innerHTML = `
-        <div class="panel"><h3>Winning-bucket hit rate</h3><div class="cap">${w.n_common_days || 0} settled days · higher is better · a coin-flip between two buckets is 50%</div>
-          ${rows.map((r) => line(r[0], r[1], r[2], pct(r[3]?.bucket_hit), (r[3]?.bucket_hit || 0) / maxHit)).join("")}
-          <div class="verdict">${verdict || "Not enough settled days in this window yet."}</div></div>
-        <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
-          ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}
-          <div class="verdict">A 2°F bucket forgives about ±1°F. Every tenth of a degree off the average miss is worth roughly 1–2 points of hit rate.</div></div>`;
-    }
-
+    /* 9 · daily record */
     function renderRecent() {
       const all = state.board?.daily || [], t = $("recent"), days = all.slice(-nDays).reverse();
-      t.tHead.innerHTML = `<tr><th>Date</th><th>Official high</th><th>Winner</th><th>Model said (first call)</th><th>Model final call</th><th>AccuWeather</th><th>NWS</th></tr>`;
+      t.tHead.innerHTML = `<tr><th>Date</th><th>Official high</th><th>Winning bucket</th><th>Model said (first call)</th><th>Model final call</th><th>AccuWeather</th><th>NWS</th></tr>`;
       const bucketOf = (v, par) => { if (v == null || par == null) return null; const a = roundHalfUp(v), lo = Math.floor((a - par) / 2) * 2 + par; return `${lo}–${lo + 1}°`; };
       const res = (hit) => `<span class="res ${hit === 1 ? "w" : hit === 0 ? "l" : ""}">${hit === 1 ? "✓" : hit === 0 ? "✗" : ""}</span>`;
       const call = (v, hit, par) => v == null ? `<td class="muted">—</td>` : `<td>${bucketOf(v, par) ? `<b>${bucketOf(v, par)}</b> <span class="muted">${Number(v).toFixed(1)}°</span>` : `${Number(v).toFixed(1)}°`}${res(hit)}</td>`;
@@ -627,52 +618,48 @@
     }
 
     function renderHow() {
-      const m = state.meta, el = $("how");
-      const wfAll = m?.walk_forward?.all, sw = m?.stack_weights || {};
+      const m = state.meta, sw = m?.stack_weights || {}, wfAll = m?.walk_forward?.all;
       const wtxt = Object.keys(sw).length ? `Today's mix: ${Math.round((sw.gbm || 0) * 100)}% learned correction, ${Math.round((sw.accu || 0) * 100)}% AccuWeather, ${Math.round((sw.nws || 0) * 100)}% NWS.` : "";
-      el.innerHTML = `
+      $("how").innerHTML = `
         <div><b>1 · Gather what everyone said yesterday</b>${m ? `What ${(m.inputs || []).filter((x) => x.startsWith("m_")).length} global and high-resolution weather models` : "What a dozen weather models"}, NWS and AccuWeather each forecast the day before — every one corrected for its own recent bias at this station.</div>
         <div><b>2 · Learn when the consensus is wrong</b>A gradient-boosted model trained on ${m ? m.n_training_rows.toLocaleString() : "1,000+"} days learns which sources to trust by season, temperature and how much they disagree. It retrains every night with yesterday's official high. ${wtxt}</div>
-        <div><b>3 · Turn it into bucket odds</b>The spread of its own past misses — measured only on days it had not seen — becomes a probability for every bucket, which you can compare with Kalshi's price. ${wfAll?.model?.n ? `Checked on ${wfAll.model.n} out-of-sample days.` : ""}</div>`;
+        <div><b>3 · Turn it into bucket odds</b>The spread of its own past misses — measured only on days it had not seen — becomes a probability for every bucket. Markets settle on the NWS climate report for ${esc(CITIES[city].station)}, which uses local standard time. ${wfAll?.model?.n ? `Checked on ${wfAll.model.n} out-of-sample days.` : ""}</div>`;
     }
 
     function render() {
       const c = CITIES[city];
       document.querySelectorAll("[data-city]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.city === city)));
       document.querySelectorAll("[data-win]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.win === win)));
-      const newest = state.rows[0];
-      const stale = newest && (Date.now() - new Date(newest.timestamp)) / 3600000 > 4;
-      $("context").innerHTML = `<span><strong>${esc(c.label)}</strong> · ${esc(c.place)} (${c.station})</span>
-        <span>Settles on the official NWS climate report high</span>
-        <span><span class="dot${stale ? " stale" : ""}"></span>${newest ? `Model updated ${esc(clock(newest.timestamp, c.tz))} ${c.tzAbbr}` : "Waiting for the first model call"}</span>
-        <a href="${c.kalshi}" target="_blank" rel="noopener">Open the Kalshi market ↗</a>`;
+      const newest = state.rows[0], stale = newest && (Date.now() - new Date(newest.timestamp)) / 3600000 > 4;
+      $("context").innerHTML = `<span><strong>${esc(c.label)}</strong> · ${esc(c.place)} (${c.station})</span><span>${esc(prettyDate(state.today, { weekday: "long", month: "long", day: "numeric" }))} · ${c.tzAbbr}</span>
+        <span><span class="dot${stale ? " stale" : ""}"></span>${newest ? `Model updated ${esc(clock(newest.timestamp, c.tz))} ${c.tzAbbr}` : "Waiting for the first model call"}</span>`;
       const gate = state.meta?.gate, versions = new Set(state.rows.map((r) => r.ml_version));
       let banner = "";
       if (state.error) banner = `<div class="banner"><b>Couldn't load predictions.</b> ${esc(state.error.message || "")} — the page retries every few minutes.</div>`;
-      else if (gate && gate.passed === false) banner = `<div class="banner"><b>No measured edge right now.</b> Over the ${esc(gate.window.replace("last_", "last ").replace("d", " days"))} the model's average miss (${gate.model_mae}°F) is not better than the best free forecast (${gate.best_public_mae}°F). Treat picks as a second opinion.</div>`;
-      else if (newest && !versions.has("v17_consensus")) banner = `<div class="banner"><b>Model changeover.</b> These calls still come from the previous model, which has been losing to the free forecasts. The replacement (v17) takes over on its next scheduled run.</div>`;
+      else if (gate && gate.passed === false) banner = `<div class="banner"><b>No measured edge right now.</b> The model's recent average miss (${gate.model_mae}°F) is not better than the best free forecast (${gate.best_public_mae}°F). Treat picks as a second opinion.</div>`;
+      else if (newest && !versions.has("v17_consensus")) banner = `<div class="banner"><b>Model changeover.</b> These calls still come from the previous model. The replacement (v17) takes over on its next scheduled run.</div>`;
       $("banner").innerHTML = banner;
-      renderCard($("card-today"), "Today", state.today);
-      renderCard($("card-tomorrow"), "Tomorrow", state.tomorrow);
-      renderTiles(); renderConditions(); renderBoard(); renderChart(); renderRecent(); renderHow();
-      $("foot-gen").textContent = state.board?.generated ? `Scoreboard through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";
+      renderReadings();
+      renderCard($("card-today"), "Today", state.today); renderCard($("card-tomorrow"), "Tomorrow", state.tomorrow);
+      renderFlip(); renderSources(); renderStations(); renderAtm();
+      renderKalshi($("kalshi-today"), "today", state.today); renderKalshi($("kalshi-tomorrow"), "tomorrow", state.tomorrow);
+      renderBoard(); renderChart(); renderRecent(); renderHow();
+      $("foot-gen").textContent = state.board?.generated ? `Track record through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";
     }
 
-    /* ---------- chrome ---------- */
-    document.querySelectorAll("[data-city]").forEach((b) => b.addEventListener("click", () => {
-      city = b.dataset.city; localStorage.setItem("selectedCity", city); load().catch(console.error);
-    }));
+    /* chrome */
+    document.querySelectorAll("[data-city]").forEach((b) => b.addEventListener("click", () => { city = b.dataset.city; localStorage.setItem("selectedCity", city); for (const k in nudge) delete nudge[k]; load().catch(console.error); }));
     document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => { win = b.dataset.win; render(); }));
     document.querySelectorAll("[data-rng]").forEach((b) => b.addEventListener("click", () => { rng = +b.dataset.rng; renderChart(); }));
     $("more").addEventListener("click", () => { nDays += 30; renderRecent(); });
+    const rerenderCard = (d) => renderCard($(d === state.today ? "card-today" : "card-tomorrow"), d === state.today ? "Today" : "Tomorrow", d);
+    document.addEventListener("change", (e) => { const d = e.target.dataset && e.target.dataset.nudge; if (d) { nudge[d] = Number(e.target.value); rerenderCard(d); const s = $("n-" + d); if (s) s.focus(); } });
+    document.addEventListener("click", (e) => { const d = e.target.dataset && e.target.dataset.reset; if (d) { nudge[d] = 0; rerenderCard(d); } });
     (function theme() {
       const order = ["system", "dark", "light"], label = document.querySelector(".theme-label");
       const norm = (p) => (p === "dark" || p === "light") ? p : "system";
-      const apply = (p) => {
-        const dark = p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
-        label.textContent = p === "system" ? "Auto" : p[0].toUpperCase() + p.slice(1);
-      };
+      const apply = (p) => { const dark = p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light"; label.textContent = p === "system" ? "Auto" : p[0].toUpperCase() + p.slice(1); };
       let pref = norm(localStorage.getItem("theme-pref")); apply(pref);
       $("themeToggle").addEventListener("click", () => { pref = order[(order.indexOf(pref) + 1) % 3]; localStorage.setItem("theme-pref", pref); apply(pref); });
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => apply(pref));
@@ -689,17 +676,16 @@
       } catch { alert("Could not open billing portal"); }
     });
 
-    /* ---------- access gate (unchanged rules: signed in + active/trialing) ---------- */
-    function showApp() { $("gate").hidden = true; $("gate").style.display = "none"; $("app").hidden = false; }
+    /* access gate (unchanged rules: signed in + active/trialing) */
+    function showApp() { $("gate").style.display = "none"; $("app").hidden = false; }
     async function start() {
-      showApp();
-      await load().catch(console.error);
+      showApp(); await load().catch(console.error);
       setInterval(() => { if (!document.hidden) load().catch(console.error); }, 5 * 60 * 1000);
       document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - state.loadedAt > 120000) load().catch(console.error); });
     }
+    const DEV = LOCAL && new URLSearchParams(location.search).has("dev");   // local preview only
     async function checkAccess() {
-      // Local preview only: http://localhost:3000/?dev=1 (see scripts/dev-server.mjs).
-      if (LOCAL && new URLSearchParams(location.search).has("dev")) return start();
+      if (DEV) return start();
       const { data, error } = await sb.auth.getSession();
       const session = !error && data ? data.session : null;
       if (!session) { $("gate-msg").textContent = "Redirecting to sign in…"; location.href = "login.html"; return; }
@@ -711,9 +697,7 @@
         await start();
       } catch (e) { console.warn("Entitlement check failed", e); location.href = "login.html"; }
     }
-    sb.auth.onAuthStateChange((_e, session) => {
-      if (!session && !(LOCAL && new URLSearchParams(location.search).has("dev"))) location.href = "login.html";
-    });
+    sb.auth.onAuthStateChange((_e, session) => { if (!session && !DEV) location.href = "login.html"; });
     checkAccess();
   })();
   </script>
