@@ -448,7 +448,7 @@
         <div class="box"><h3>${d ? "Daily summary high" : "High so far"}</h3><div class="big">${d ? deg(d.max) : deg(oh && oh.v, 1)}<small>${d ? esc(d.at) : oh && oh.at ? esc(clock(oh.at, c.tz)) : ""}</small></div>
           <div class="minis">${d && oh ? `<span>Station high so far <b>${deg(oh.v, 1)}</b></span>` : `<span>${c.station} · preliminary until the climate report</span>`}</div></div>
         <div class="box"><h3>Observed</h3><div class="big">${deg(state.now && state.now.currentF)}<small>now</small></div>
-          <div class="minis"><span>6-hour max <b>${deg(state.six && state.six.value)}</b></span>${state.six && state.six.time ? `<span>${esc(state.six.time)}</span>` : ""}</div></div>
+          <div class="minis">${state.six && state.six.value != null ? `<span>6-hour max <b>${deg(state.six.value)}</b></span>${state.six.time ? `<span>${esc(state.six.time)}</span>` : ""}` : `<span>${c.station} · ${esc(c.place)}</span>`}</div></div>
         <div class="box"><h3>Tomorrow's forecast</h3>${fc(m, false)}</div>`;
     }
 
@@ -528,7 +528,7 @@
     }
     function renderStations() {
       const s = state.snap, c = CITIES[city], kv = (l, v, e = "") => `<div><span>${l}</span><b>${v}</b>${e ? `<em>${e}</em>` : ""}</div>`;
-      if (!s) { $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">No station snapshot for today yet.</div>`; return; }
+      if (!s) { $("stations").hidden = true; $("stations").parentElement.style.gridTemplateColumns = "1fr"; return; }
       const cells = [], at = (k) => s[k] ? esc(clock(s[k], c.tz)) : "", sign = (v, d = 1) => `${Number(v) > 0 ? "+" : ""}${Number(v).toFixed(d)}`;
       if (s.obs_snap_temp != null) cells.push(kv(c.station, deg(s.obs_snap_temp, 1), at(`obs_snap_${c.station.toLowerCase()}_obs_at`) || "official station"));
       Object.keys(s).filter((k) => /^obs_snap_k[a-z]{3}$/.test(k) && s[k] != null && k !== `obs_snap_${c.station.toLowerCase()}`).sort().forEach((k) => cells.push(kv(k.slice(9).toUpperCase(), deg(s[k], 1), at(`${k}_obs_at`))));
@@ -537,6 +537,8 @@
       if (s.obs_snap_heating_rate != null) cells.push(kv("Heating rate", `${sign(s.obs_snap_heating_rate)}°/hr`));
       if (s.obs_coastal_vs_inland != null) cells.push(kv("Coast vs inland", `${sign(s.obs_coastal_vs_inland)}°`));
       if (s.obs_snap_wind_speed != null) cells.push(kv("Wind", `${Math.round(s.obs_snap_wind_speed)} mph`));
+      const thin = cells.length < 4;
+      $("stations").hidden = thin; $("stations").parentElement.style.gridTemplateColumns = thin ? "1fr" : "";
       $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">Observations feeding the model, as of ${state.snapAt ? esc(clock(state.snapAt, c.tz)) + " " + c.tzAbbr : "its last run"}</div><div class="kv">${cells.join("") || `<div class="muted">No readings in the latest snapshot.</div>`}</div>`;
     }
 
@@ -564,7 +566,7 @@
       // Personal weather stations
       if (s.obs_snap_wu_mean != null) cards.push(sigCard("Backyard stations", deg(s.obs_snap_wu_mean, 1), "mean", j([s.obs_snap_wu_vs_nws != null ? `vs NWS ${sgn(s.obs_snap_wu_vs_nws)}` : "", s.obs_snap_wu_count != null ? `${s.obs_snap_wu_count} stations` : ""]), "", "model"));
       // NWS overnight jump
-      if (s.nws_overnight_jump != null || s.nws_d1_final != null) { const jmp = s.nws_overnight_jump, big = jmp != null && Math.abs(jmp) >= 2;
+      if (s.nws_overnight_jump != null) { const jmp = s.nws_overnight_jump, big = jmp != null && Math.abs(jmp) >= 2;
         cards.push(sigCard("NWS overnight jump", jmp != null ? sgn(jmp) : "–", "", j([s.nws_d1_final != null ? `Yesterday's final ${deg(s.nws_d1_final)}` : "", nws != null ? `now ${deg(nws)}` : ""]), big ? "t-warn" : "", big ? "warn" : "model")); }
       // HRRR vs NWS
       const hrrr = s.mm_hrrr_max ?? (state.models?.m_hrrr ? state.models.m_hrrr[0] : null);
