@@ -45,9 +45,17 @@ The real gain is on the day itself, from the station's own reports:
   running max, heating rate, dew point, wind, sky), the station's exact
   6-hour max reports (remark `1sTTT`), and the day-before hourly forecast
   curve (`*forecast_curve.csv`, mean of 5 models) vs what is happening.
+- NYC also uses the DSM (the station's own running daily max, issued ~3:15 and
+  ~4:15 PM; archive in `dsm_history.csv`, ~790 days) as a hard floor and
+  feature: share of days locked onto the winner by 4 PM went 69% → 87%.
+  LAX has no DSM archive. 5-minute temperatures are NOT archived for either
+  station (checked 2026-12-02) — do not plan around them.
 - Target = official high − max(P, observed max); output floored at observed max.
-- Walk-forward bucket hit by local STANDARD hour — NYC: 8h 51%, noon 59%,
-  2pm 70%, 4pm 76%, 8pm 92%. LAX: noon 64%, 2pm 69%, 4pm 96%.
+- Walk-forward bucket hit by local STANDARD hour — NYC: 8h 52%, noon 58%,
+  2pm 72%, 4pm 89%, 5pm 93%. LAX: noon 64%, 2pm 70%, 4pm 96%.
+- The honest metric is `locked_by_hour` in `*intraday_metadata.json`: share of
+  days the pick is ALREADY on the winner and stays there (NYC 8h ~23%, noon
+  41%, 2pm 64%, 4pm 87%). A lucky first call or a late hit is not skill.
 - Days are local standard time (as the climate report defines them). A 6-hour
   max report only counts when its whole window is inside the target day.
 - `prediction_writer` calls it after the consensus model for the current day;

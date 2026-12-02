@@ -153,7 +153,7 @@ jobs:
           git add *.pkl *model_metadata*.json *coverage_report.json heating_windows.py \
                   *predictions_ledger.csv *consensus_history.csv *consensus_metadata.json \
                   *consensus_backtest.csv *scoreboard.json *intraday_history.csv \
-                  *intraday_metadata.json *forecast_curve.csv 2>/dev/null || true
+                  *intraday_metadata.json *forecast_curve.csv *dsm_history.csv 2>/dev/null || true
           # Stage deletions of tracked .pkl/metadata when the airtight gate
           # skips a version (see train_models.py _gate_and_filter_for_version).
           git add -u '*.pkl' '*model_metadata*.json' 2>/dev/null || true

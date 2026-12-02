@@ -60,3 +60,32 @@ def test_predict_is_silent_for_other_days(monkeypatch):
     monkeypatch.setitem(im._CACHE, "nyc", {"version": im.VERSION, "model": None, "resid": {}})
     other = (im.lst_now("nyc").date() + timedelta(days=1)).isoformat()
     assert im.predict("nyc", other, P=50.0) is None
+
+
+DSM_TEXT = """
+880
+CXUS41 KOKX 022015
+DSMNYC
+KNYC DS 1500 02/12 491459/ 370618// 49/ 37//0261459/00/00/00/00/00/
+841
+CXUS41 KOKX 020515
+DSMNYC
+KNYC DS 01/12 491459/ 412359// 49/ 42//0070032/00/00/00/00/00/00/00/
+"""
+
+
+def test_dsm_parse_keeps_only_intermediate_messages():
+    rows = im.parse_dsm(DSM_TEXT, 2026, 12, -5)
+    assert len(rows) == 1                               # the after-midnight final is dropped
+    r = rows[0]
+    assert r["date"] == pd.Timestamp("2026-12-02") and r["max_f"] == 49.0
+    assert r["issued"] == pd.Timestamp("2026-12-02 15:15") and abs(r["max_hr"] - 14.98) < 0.01
+
+
+def test_dsm_is_a_floor_only_after_it_is_issued():
+    dsm = pd.DataFrame(im.parse_dsm(DSM_TEXT, 2026, 12, -5))
+    temps = [40 + min(h, 13) * 0.6 for h in range(17)]           # hourly max 47.8
+    before = im.day_features(_day(temps), 15, P=50.0, sd=2.0, doy=336, dsm=dsm)
+    after = im.day_features(_day(temps), 16, P=50.0, sd=2.0, doy=336, dsm=dsm)
+    assert before["has_dsm"] == 0.0 and before["mx"] < 49
+    assert after["has_dsm"] == 1.0 and after["mx"] == 49.0 and after["dsm_gap"] > 1

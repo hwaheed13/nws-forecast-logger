@@ -64,7 +64,10 @@ FEATURES = ["h", "P", "sd", "mx", "mxhr", "has6", "now", "mx_P", "now_P", "r1", 
             "drop", "mn", "dew", "wspd", "sky", "wsin", "wcos", "mxh", "s", "c",
             # the day-before hourly forecast curve vs what is actually happening
             "fc_now", "fc_rem", "fc_max", "fc_hmax", "fc_cloud_rem", "fc_sol_rem",
-            "obs_fc", "rem_gain", "proj_mx"]
+            "obs_fc", "rem_gain", "proj_mx",
+            # the station's own running daily maximum (DSM), issued mid-afternoon
+            "has_dsm", "dsm_max", "dsm_gap", "dsm_age", "dsm_mxh"]
+AFOS_URL = "https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py"
 # Hourly forecast curve = mean of these models' day-before runs. Walk-forward
 # gain from adding it (NYC): 10 AM MAE 1.32 → 1.11, bucket hit 47% → 52%.
 CURVE_MODELS = ["gfs_global", "ecmwf_ifs025", "ncep_hrrr_conus", "icon_seamless", "ncep_nbm_conus"]
@@ -83,6 +86,7 @@ def _paths(city: str) -> dict:
     return {"history": Path(f"{p}intraday_history.csv"), "model": Path(f"{p}intraday_model.pkl"),
             "meta": Path(f"{p}intraday_metadata.json"),
             "curve": Path(f"{p}forecast_curve.csv"),
+            "dsm": Path(f"{p}dsm_history.csv"),
             "cons_bt": Path(f"{p}consensus_backtest.csv"), "cons_hist": Path(f"{p}consensus_history.csv")}
 
 
@@ -143,6 +147,74 @@ def fetch_obs(city: str, start: date, end: date, tries: int = 5) -> pd.DataFrame
     o["date"] = o["t"].dt.normalize()
     o["hr"] = o["t"].dt.hour + o["t"].dt.minute / 60.0
     return o[["t", "date", "hr", "tmpf", "dwpf", "sknt", "drct", "sky", "mx6"]]
+
+
+DSM_RE = re.compile(r"CXUS\d\d K\w{3} (\d\d)(\d\d)(\d\d)\s+(?:DSM\w{3}\s+)?K\w{3} DS (?:(\d{4}) )?(\d\d)/(\d\d) (-?\d{1,3})(\d{4})/")
+
+
+def parse_dsm(text: str, year: int, month: int, utc_offset: int) -> list[dict]:
+    """Daily Summary Messages → [{date, issued (LST), max_f, max_hr}].
+
+    "KNYC DS 1500 02/12 491459/" = as of 3 PM on 2 Dec the day's maximum is
+    49°F, reached at 14:59. It is the station's OWN running maximum in whole
+    °F — the same number the climate report will carry unless it warms again.
+    Only intermediate messages (with a local time) are kept; the after-midnight
+    final arrives too late to be a prediction input.
+    """
+    out = []
+    for m in DSM_RE.finditer(text or ""):
+        dd, hh, mi, ltime, sd, sm, mx, mxt = m.groups()
+        if not ltime:
+            continue
+        try:
+            issued = datetime(year, month, int(dd), int(hh), int(mi)) + timedelta(hours=utc_offset)
+            summary = date(issued.year, int(sm), int(sd))
+        except ValueError:
+            continue
+        if summary != issued.date():
+            continue
+        out.append({"date": pd.Timestamp(summary), "issued": issued, "max_f": float(mx),
+                    "max_hr": int(mxt[:2]) + int(mxt[2:]) / 60.0})
+    return out
+
+
+def fetch_dsm(city: str, start: date, end: date, tries: int = 4) -> pd.DataFrame:
+    """Intermediate DSMs from the IEM text-product archive (empty if the station has none)."""
+    if not get_city_config(city).get("has_dsm"):
+        return pd.DataFrame(columns=["date", "issued", "max_f", "max_hr"])
+    st, off = STATIONS[city]
+    rows, cur = [], start.replace(day=1)
+    while cur <= end:
+        nxt = (cur.replace(day=28) + timedelta(days=5)).replace(day=1)
+        url = f"{AFOS_URL}?pil=DSM{st}&sdate={max(cur, start)}T00:00Z&edate={min(nxt, end + timedelta(days=2))}T00:00Z&limit=9999&fmt=text"
+        text = ""
+        for i in range(tries):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "forecast-logger"}), timeout=60) as r:
+                    text = r.read().decode("utf-8", "replace")
+                break
+            except Exception:
+                time.sleep(10 * (i + 1))
+        rows += parse_dsm(text, cur.year, cur.month, off)
+        cur = nxt
+        if cur <= end:
+            time.sleep(2)
+    df = pd.DataFrame(rows, columns=["date", "issued", "max_f", "max_hr"])
+    return df.drop_duplicates(["issued"]).sort_values("issued") if len(df) else df
+
+
+def dsm_features(dsm: Optional[pd.DataFrame], h: float, mxhr: float) -> dict:
+    nan = {"has_dsm": 0.0, "dsm_max": np.nan, "dsm_gap": np.nan, "dsm_age": np.nan, "dsm_mxh": np.nan}
+    if dsm is None or not len(dsm):
+        return nan
+    hr = dsm["issued"].dt.hour + dsm["issued"].dt.minute / 60.0
+    ok = dsm[hr <= h]
+    if not len(ok):
+        return nan
+    last = ok.iloc[-1]
+    ih = last["issued"].hour + last["issued"].minute / 60.0
+    return {"has_dsm": 1.0, "dsm_max": float(last["max_f"]), "dsm_gap": float(last["max_f"]) - mxhr,
+            "dsm_age": float(h - ih), "dsm_mxh": float(last["max_hr"])}
 
 
 def _lst_tz(city: str) -> str:
@@ -214,7 +286,7 @@ def curve_features(row: Optional[pd.Series], h: float) -> dict:
 
 
 def day_features(g: pd.DataFrame, h: float, P: float, sd: float, doy: int,
-                 curve: Optional[pd.Series] = None) -> Optional[dict]:
+                 curve: Optional[pd.Series] = None, dsm: Optional[pd.DataFrame] = None) -> Optional[dict]:
     """Features from one day's observations up to local-standard hour h."""
     a = g[g["hr"] <= h]
     if len(a) < max(3, h * 0.6):                   # too many missing reports
@@ -230,6 +302,9 @@ def day_features(g: pd.DataFrame, h: float, P: float, sd: float, doy: int,
     six = a.loc[a["hr"] >= 6.0, "mx6"].max()
     mxhr = float(a["tmpf"].max())
     mx = max(mxhr, float(six)) if pd.notna(six) else mxhr
+    dz = dsm_features(dsm, h, mxhr)
+    if dz["has_dsm"]:
+        mx = max(mx, dz["dsm_max"])                # official running max: a hard floor
     drct = last["drct"]
     fc = curve_features(curve, h)
     now_f = float(last["tmpf"])
@@ -237,7 +312,7 @@ def day_features(g: pd.DataFrame, h: float, P: float, sd: float, doy: int,
     fc.update({"obs_fc": now_f - fc["fc_now"], "rem_gain": rem_gain,
                "proj_mx": max(now_f + rem_gain, mx) - max(P, mx) if pd.notna(rem_gain) else np.nan})
     return {
-        **fc,
+        **fc, **dz,
         "h": float(h), "P": float(P), "sd": float(sd) if pd.notna(sd) else np.nan,
         "mx": mx, "mxhr": mxhr, "has6": float(pd.notna(six)), "now": float(last["tmpf"]),
         "mx_P": mx - P, "now_P": float(last["tmpf"]) - P,
@@ -275,6 +350,24 @@ def _day_table(city: str, seed_csv: Optional[str] = None) -> pd.DataFrame:
     return t.dropna(subset=["P", "actual"])
 
 
+def update_dsm(city: str, start: date, end: date) -> pd.DataFrame:
+    """Extend {prefix}dsm_history.csv with intermediate Daily Summary Messages."""
+    path = _paths(city)["dsm"]
+    have = (pd.read_csv(path, parse_dates=["date", "issued"]) if path.exists()
+            else pd.DataFrame(columns=["date", "issued", "max_f", "max_hr"]))
+    if not get_city_config(city).get("has_dsm"):
+        return have
+    need_from = start if have.empty else max(start, (have["issued"].max() - pd.Timedelta(days=3)).date())
+    try:
+        new = fetch_dsm(city, need_from, end)
+        if len(new):
+            have = pd.concat([have[~have["issued"].isin(new["issued"])], new]).sort_values("issued")
+            have.to_csv(path, index=False)
+    except Exception as e:
+        print(f"⚠️ [{city}] DSM fetch failed ({e}) — DSM features left blank for new days")
+    return have
+
+
 def update_curves(city: str, start: date, end: date) -> pd.DataFrame:
     """Extend {prefix}forecast_curve.csv with day-before hourly curves."""
     path = _paths(city)["curve"]
@@ -309,6 +402,8 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
         print(f"⚠️ [{city}] observation fetch failed ({e}) — keeping existing intraday history")
         return hist
     curves = update_curves(city, start, end)
+    dsm = update_dsm(city, start, end)
+    dsm_by_day = {d: x for d, x in dsm.groupby("date")} if len(dsm) else {}
     rows = []
     for d, g in obs.groupby("date"):
         if d not in days.index:
@@ -316,7 +411,7 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
         P, sd, actual = days.loc[d, ["P", "sd", "actual"]]
         crow = curves.loc[d] if d in curves.index else None
         for h in HOURS:
-            f = day_features(g, h, P, sd, d.dayofyear, crow)
+            f = day_features(g, h, P, sd, d.dayofyear, crow, dsm_by_day.get(d))
             if f:
                 rows.append({"date": d, "actual": float(actual), **f})
     new = pd.DataFrame(rows)
@@ -511,7 +606,13 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
         crow = cv.loc[pd.Timestamp(target)] if pd.Timestamp(target) in cv.index else None
     except Exception as e:
         print(f"   ⚠️ forecast curve unavailable ({e}) — same-day model runs on observations only")
-    f = day_features(g, h, float(P), sd if sd is not None else np.nan, target.timetuple().tm_yday, crow) if len(g) else None
+    dsm = None
+    try:
+        dsm = fetch_dsm(city, target, target, tries=2)
+        dsm = dsm[dsm["date"] == pd.Timestamp(target)] if len(dsm) else None
+    except Exception as e:
+        print(f"   ⚠️ DSM unavailable ({e})")
+    f = day_features(g, h, float(P), sd if sd is not None else np.nan, target.timetuple().tm_yday, crow, dsm) if len(g) else None
     if f is None:
         return None
     X = pd.DataFrame([f])
@@ -525,6 +626,7 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
     return {
         "center": round(center, 1), "version": VERSION, "hour_lst": round(h, 2),
         "obs_max": round(f["mx"], 1), "obs_now": round(f["now"], 1), "has_6hr_max": bool(f["has6"]),
+        "dsm_max": f["dsm_max"] if f["has_dsm"] else None,
         "day_before": round(float(P), 1),
         "bucket_probs_1f": {f"{t}-{t + 1}": round(p, 4) for t, p in probs.items()},
     }
