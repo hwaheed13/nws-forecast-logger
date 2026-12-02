@@ -65,11 +65,11 @@
     .ghost { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
     .ghost:hover { border-color: var(--line-2); color: var(--ink); }
 
-    .context { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; color: var(--ink-2); font-size: 13.5px; padding: 6px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+    .context { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; color: var(--ink-2); font-size: 13.5px; padding: 6px 0 12px; }
     .context strong { color: var(--ink); font-weight: 600; }
     .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--hit); margin-right: 6px; vertical-align: 1px; }
     .dot.stale { background: var(--warn); }
-    .banner { border: 1px solid var(--line-2); background: var(--warn-soft); border-radius: 12px; padding: 12px 16px; font-size: 14px; margin-bottom: 20px; }
+    .banner { border: 1px solid var(--line-2); background: var(--warn-soft); border-radius: 12px; padding: 12px 16px; font-size: 14px; margin-bottom: 12px; }
 
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
     .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
@@ -170,6 +170,31 @@
     .subhead { margin: 18px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
     .subhead small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
+
+    /* tabs */
+    .tabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 4px; margin: 0 -20px 22px; padding: 8px 20px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs button { position: relative; border: 0; background: transparent; padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+    .tabs button:hover { color: var(--ink); background: var(--surface); }
+    .tabs button[aria-selected="true"] { color: var(--ink); background: var(--surface); box-shadow: inset 0 -2px 0 var(--model); }
+    .tdot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: 2px; }
+    .tdot.bad { background: var(--miss); } .tdot[hidden] { display: none; }
+    .pane[hidden] { display: none; }
+    .readlink { display: block; width: 100%; margin-top: 20px; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 14px 18px; font-size: 14.5px; color: var(--ink-2); }
+    .readlink:hover { border-color: var(--line-2); }
+    .readlink b { color: var(--ink); font-weight: 600; } .readlink span { float: right; color: var(--model-ink); font-weight: 600; }
+    .read { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--model); border-radius: 14px; padding: 16px 20px; }
+    .read h2 { font-size: 22px; } .read p { margin: 6px 0 0; color: var(--ink-2); font-size: 14.5px; max-width: 78ch; }
+    .read.cool { border-left-color: var(--cold); } .read.warm { border-left-color: var(--miss); }
+    /* tooltips */
+    .sig, .kv > div { position: relative; }
+    .tip { display: inline-grid; place-items: center; width: 15px; height: 15px; margin-left: 5px; padding: 0; border-radius: 50%; border: 1px solid var(--line-2); background: transparent; color: var(--ink-3); font: 600 10px/1 var(--ui); vertical-align: 1px; cursor: help; text-transform: none; letter-spacing: 0; }
+    .tip::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: min(280px, 78vw); padding: 9px 11px; border-radius: 10px; background: var(--ink); color: var(--bg); font: 400 12.5px/1.45 var(--ui); text-align: left; white-space: normal; box-shadow: var(--shadow); opacity: 0; visibility: hidden; transition: opacity .12s; pointer-events: none; }
+    .tip:hover::after, .tip:focus::after { opacity: 1; visibility: visible; }
+    .conf b.hit { color: var(--hit); } .conf b.miss { color: var(--miss); }
+    .payout { color: var(--ink-3); font-size: 12.5px; }
+    @media (max-width: 520px) { .tabs { margin: 0 -14px 18px; padding: 6px 14px; } .tabs button { padding: 8px 11px; } .readlink span { float: none; display: block; margin-top: 4px; } }
+
     section { margin-top: 36px; }
     .sec-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
     h2 { font: 600 23px/1.2 var(--display); letter-spacing: -.01em; margin: 0; }
@@ -237,33 +262,50 @@
     <div class="context" id="context"></div>
     <div id="banner"></div>
 
-    <main>
-      <!-- 1 · Readings (the classic page's four boxes) -->
-      <div class="grid4" id="readings" aria-label="Forecasts and observations"></div>
+    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+      <button type="button" role="tab" data-tab="today" id="tab-today">Today</button>
+      <button type="button" role="tab" data-tab="why" id="tab-why">Why<span class="tdot" id="why-dot" hidden></span></button>
+      <button type="button" role="tab" data-tab="market" id="tab-market">Market</button>
+      <button type="button" role="tab" data-tab="record" id="tab-record">Track record</button>
+      <button type="button" role="tab" data-tab="history" id="tab-history">History</button>
+    </nav>
 
-      <!-- 2 · The prediction -->
-      <div class="grid2" style="margin-top:20px">
-        <article class="card" id="card-today" aria-live="polite"></article>
-        <article class="card" id="card-tomorrow" aria-live="polite"></article>
+    <main>
+      <!-- TODAY: the answer -->
+      <div class="pane" data-pane="today" role="tabpanel" aria-labelledby="tab-today">
+        <div class="grid4" id="readings" aria-label="Forecasts and observations"></div>
+        <div class="grid2" style="margin-top:20px">
+          <article class="card" id="card-today" aria-live="polite"></article>
+          <article class="card" id="card-tomorrow" aria-live="polite"></article>
+        </div>
+        <button type="button" class="readlink" id="read-link" data-goto="why"></button>
       </div>
 
-      <!-- 3–6 · Reversal risk, live sources, atmosphere, Kalshi -->
-      <div class="stack">
-        <div class="panel" id="flip"></div>
-        <div class="panel" id="live"></div>
-        <div class="grid2">
-          <div class="panel" id="sources"></div>
-          <div class="panel" id="stations"></div>
+      <!-- WHY: the diagnostics -->
+      <div class="pane" data-pane="why" role="tabpanel" aria-labelledby="tab-why" hidden>
+        <div class="read" id="read"></div>
+        <div class="stack">
+          <div class="panel" id="flip"></div>
+          <div class="panel" id="live"></div>
+          <div class="panel" id="atm"></div>
+          <div class="grid2">
+            <div class="panel" id="sources"></div>
+            <div class="panel" id="stations"></div>
+          </div>
         </div>
-        <div class="panel" id="atm"></div>
+      </div>
+
+      <!-- MARKET -->
+      <div class="pane" data-pane="market" role="tabpanel" aria-labelledby="tab-market" hidden>
+        <div class="sec-head"><div><h2>Model vs. Kalshi</h2><p>Every bucket's price next to the model's probability. A gap is a hypothesis, not a sure thing — on a liquid market most traders are reading the same forecasts.</p></div></div>
         <div class="grid2">
           <div class="panel" id="kalshi-today"></div>
           <div class="panel" id="kalshi-tomorrow"></div>
         </div>
       </div>
 
-      <!-- 7 · Track record -->
-      <section aria-labelledby="h-board">
+      <!-- TRACK RECORD -->
+      <div class="pane" data-pane="record" role="tabpanel" aria-labelledby="tab-record" hidden>
         <div class="sec-head">
           <div><h2 id="h-board">Track record</h2><p>Model, AccuWeather and NWS graded on the same days, against the official high, on each day's real Kalshi buckets. The model is graded on its first call of the day.</p></div>
           <div class="seg" role="group" aria-label="Window">
@@ -274,10 +316,14 @@
         </div>
         <div class="grid2" id="board"></div>
         <div class="panel" id="calib" style="margin-top:20px"></div>
-      </section>
+        <section aria-labelledby="h-how">
+          <div class="sec-head"><div><h2 id="h-how">How the pick is made</h2></div></div>
+          <div class="how" id="how"></div>
+        </section>
+      </div>
 
-      <!-- 8 · Chart -->
-      <section aria-labelledby="h-chart">
+      <!-- HISTORY -->
+      <div class="pane" data-pane="history" role="tabpanel" aria-labelledby="tab-history" hidden>
         <div class="sec-head">
           <div><h2 id="h-chart">Forecast vs. actual</h2><p>The official high each day against what the model, AccuWeather and NWS said the day before.</p></div>
           <div class="seg" role="group" aria-label="Chart range">
@@ -287,19 +333,12 @@
           </div>
         </div>
         <div class="panel chartbox"><div class="readout" id="readout"></div><div id="chart"></div></div>
-      </section>
-
-      <!-- 9 · Daily record -->
-      <section aria-labelledby="h-recent">
-        <div class="sec-head"><div><h2 id="h-recent">Daily record</h2><p>The winning bucket, what the model said, and whether it — and each free forecast — landed in it.</p></div></div>
-        <div class="tablewrap framed"><table id="recent" style="min-width:720px"><thead></thead><tbody></tbody></table></div>
-        <button type="button" class="ghost more" id="more">Show more days</button>
-      </section>
-
-      <section aria-labelledby="h-how">
-        <div class="sec-head"><div><h2 id="h-how">How the pick is made</h2></div></div>
-        <div class="how" id="how"></div>
-      </section>
+        <section aria-labelledby="h-recent">
+          <div class="sec-head"><div><h2 id="h-recent">Daily record</h2><p>The winning bucket, what the model said, and whether it — and each free forecast — landed in it.</p></div></div>
+          <div class="tablewrap framed"><table id="recent" style="min-width:720px"><thead></thead><tbody></tbody></table></div>
+          <button type="button" class="ghost more" id="more">Show more days</button>
+        </section>
+      </div>
     </main>
 
     <footer>
@@ -486,7 +525,9 @@
         if (settled) {
           const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
           const graded = firstB || buckets[top], hit = bucketKey(graded) === bucketKey(settled);
-          outcome = `<div class="outcome ${hit ? "w" : "l"}"><b>${hit ? "Hit" : "Miss"}.</b> The market has settled on <b>${esc(bucketText(settled))}</b>; ${firstB ? "the first call" : "the call"} was ${esc(bucketText(graded))}.</div>`;
+          const tbl = body.slice(body.indexOf('<div class="dist"'));
+          body = `<div class="pick"><div class="bucket">${esc(bucketText(settled))}</div><div class="conf"><b class="${hit ? "hit" : "miss"}">${hit ? "Hit" : "Miss"}</b><span>settled by the market</span></div></div>
+            <div class="sub">${firstB ? "First call" : "The call"} was <b>${esc(bucketText(graded))}</b>${v.firstCall ? ` (${Number(v.firstCall.ml_f_canonical).toFixed(1)}°F)` : ""} · final call ${esc(bucketText(buckets[top]))} at ${Math.round(p[top] * 100)}%</div>` + tbl;
         } else if (v.firstCall && !shift) {
           const fc = v.firstCall, fb = buckets.find((b) => bucketKey(b) === fc.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(fc.ml_f_canonical)));
           if (fb && bucketKey(fb) !== bucketKey(buckets[top])) note = `<div class="note">First call of the day was <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F). The track record grades that first call, not this update.</div>`;
@@ -543,7 +584,26 @@
     }
 
     /* 4a · live data source cards (the classic panel) */
-    const sigCard = (label, value, unit, tip, tone = "", acc = "") => `<div class="sig${acc ? " acc" : ""}"${acc ? ` style="--acc:var(--${acc})"` : ""}><span>${label}</span><b class="${tone}">${value}${unit ? `<small>${unit}</small>` : ""}</b>${tip ? `<em>${tip}</em>` : ""}</div>`;
+    const TIPS = {
+      "Mixing layer": "How deep the air near the ground mixes during the afternoon. A shallow layer acts like a lid (a cap) and holds the high down; a deep one lets warm air mix to the surface.",
+      "Cloud cover": "Average cloud forecast for the afternoon heating window, with the live reading. More cloud means less sun reaching the ground and a lower high.",
+      "Solar peak": "Strongest sunshine expected today in watts per square metre. Above about 700 is strong heating; below 400 heating is suppressed.",
+      "Plume monitor": "Flags thin high cloud (cirrostratus) that dims the sun without looking overcast — a common reason the high comes in under forecast.",
+      "850 mb temp": "Air temperature about 5,000 ft up. Warm air arriving aloft usually means a warmer day at the surface; cold air the opposite.",
+      "925 mb temp": "Air temperature about 2,500 ft up, just above the surface layer. The best single guide to how warm the afternoon can get if the air mixes fully.",
+      "Surface wind": "Wind at the station. An onshore sea breeze or marine layer can cut the high by several degrees within an hour.",
+      "Dew point": "Moisture in the air. Humid air warms more slowly; very dry air heats up fast.",
+      "Precipitation": "Rain now or expected later today. Rain cools the air and usually ends the day's heating.",
+      "Synoptic network": "Average of dozens of nearby weather stations. Shows whether the official station is running warm or cool compared with its surroundings.",
+      "Backyard stations": "Average of nearby personal weather stations.",
+      "NWS overnight jump": "How much the NWS forecast changed between last night and this morning. A jump of 2° or more means forecasters saw something new.",
+      "HRRR vs NWS": "The HRRR short-range model minus the NWS forecast. When HRRR is several degrees colder, it is often seeing a cap or cool pool the NWS number has not caught.",
+      "Multi-model spread": "The gap between the warmest and coolest weather model for today. A wide spread means the models disagree and the pick is less certain.",
+      "JFK / LaGuardia": "Coastal JFK against inland LaGuardia. A gap of 3° or more means a sea breeze is pushing in.",
+      "LAX / Burbank": "Coastal LAX against inland Burbank. A large gap means the marine layer is pinned to the coast.",
+    };
+    const tipBtn = (label) => { const k = Object.keys(TIPS).find((x) => label.startsWith(x)); return k ? `<button type="button" class="tip" data-tip="${esc(TIPS[k])}" aria-label="About ${esc(k)}">i</button>` : ""; };
+    const sigCard = (label, value, unit, tip, tone = "", acc = "") => `<div class="sig${acc ? " acc" : ""}"${acc ? ` style="--acc:var(--${acc})"` : ""}><span>${label}${tipBtn(label)}</span><b class="${tone}">${value}${unit ? `<small>${unit}</small>` : ""}</b>${tip ? `<em>${tip}</em>` : ""}</div>`;
     const ago = (iso) => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 0 || isNaN(m) ? "" : m < 90 ? `${m} min ago` : `~${Math.round(m / 60)} h ago`; };
     const sgn = (v, d = 1) => v == null || isNaN(Number(v)) ? "–" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(d)}°`;
     function renderLive() {
@@ -570,11 +630,12 @@
         cards.push(sigCard("NWS overnight jump", jmp != null ? sgn(jmp) : "–", "", j([s.nws_d1_final != null ? `Yesterday's final ${deg(s.nws_d1_final)}` : "", nws != null ? `now ${deg(nws)}` : ""]), big ? "t-warn" : "", big ? "warn" : "model")); }
       // HRRR vs NWS
       const hrrr = s.mm_hrrr_max ?? (state.models?.m_hrrr ? state.models.m_hrrr[0] : null);
-      if (hrrr != null && nws != null) { const df = Number(hrrr) - Number(nws), tone = df <= -3 ? "t-bad" : df <= -1.5 ? "t-warn" : df >= 3 ? "t-warn" : "t-good";
+      if (hrrr != null && nws != null) { state.hrrrDiff = Number(hrrr) - Number(nws); const df = Number(hrrr) - Number(nws), tone = df <= -3 ? "t-bad" : df <= -1.5 ? "t-warn" : df >= 3 ? "t-warn" : "t-good";
         cards.push(sigCard("HRRR vs NWS", sgn(df), "", j([`HRRR ${deg(hrrr)}`, `NWS ${deg(nws)}`, s.mm_nbm_max != null ? `NBM ${deg(s.mm_nbm_max)}` : ""]) + (df <= -2 ? "<br>HRRR sensing a cap or cold pool NWS is missing" : df >= 2 ? "<br>HRRR warmer — NWS may be under-forecasting" : ""), tone, tone === "t-bad" ? "miss" : tone === "t-warn" ? "warn" : "hit")); }
       // Multi-model spread (from the same inputs the model uses)
       const mv = Object.values(state.models || {}).map((v) => v[0]).filter((v) => v != null);
       if (mv.length >= 3) { const lo = Math.min(...mv), hi = Math.max(...mv), mean = mv.reduce((a, b2) => a + b2, 0) / mv.length, wide = hi - lo >= 5;
+        state.spread = hi - lo;
         cards.push(sigCard("Multi-model spread", `${(hi - lo).toFixed(1)}°`, "", j([`Mean ${deg(mean, 1)}`, `range ${deg(lo)}–${deg(hi)}`, `${mv.length} models`]) + (wide ? "<br>Models disagree — lower confidence" : ""), wide ? "t-warn" : "", wide ? "warn" : "model")); }
       $("live").innerHTML = `<h3>Live data sources</h3><div class="cap">Real-time readings feeding today's prediction${state.snapAt ? ` · model snapshot ${esc(clock(state.snapAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>`;
     }
@@ -624,6 +685,7 @@
       if (s.obs_snap_stratus_clearing) { warm++; now += `<div class="nowcast">Stratus clearing — morning cloud dissolving (late warmth risk)</div>`; }
       if (s.obs_snap_warming_accel) { warm++; now += `<div class="nowcast">Inland warming accelerating${s.obs_snap_inland_warming_rate != null ? ` (+${s.obs_snap_inland_warming_rate}°/cycle)` : ""} — warm air arriving</div>`; }
       const tot = warm + cool;
+      state.lean = { warm, cool, tot, sea, plume, rainPct: pm };
       const cons = tot < 3 ? "" : warm >= tot * 0.75 ? `<div class="consensus t-good">Signals aligned warm (${warm} of ${tot} indicators)</div>` : cool >= tot * 0.75 ? `<div class="consensus t-cold">Signals aligned cool (${cool} of ${tot} indicators)</div>` : `<div class="consensus muted">Mixed signals (${warm} warm · ${cool} cool)</div>`;
       // Community signals (written by the backend into the snapshot)
       const lvl = s.live_blow_past_level || "NONE", peak = s.live_blow_past_peak || "NONE", rank = { HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
@@ -637,18 +699,23 @@
       $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Peak-heating window forecast with live readings${a.fetchedAt ? ` · as of ${esc(clock(a.fetchedAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>${cons}${now}${community}`;
     }
 
-    /* 6 · Kalshi */
+    /* Market tab: every bucket, price vs model, and what a $1 contract pays */
     function renderKalshi(el, title, dateISO) {
       const c = CITIES[city], v = dayView(dateISO), mk = (v && v.market) || state.market[dateISO];
       if (!mk) { el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">Market not listed yet.</div>`; return; }
-      const lead = [...mk].sort((a, b) => (b.price || 0) - (a.price || 0))[0];
-      let mine = "", same = null;
-      if (v) { const p = alignProbs(v.latest.ml_bucket_probs, mk), i = p.indexOf(Math.max(...p)), b = mk[i];
-        if (b && p[i] > 0) { const e = b.price != null ? Math.round((p[i] - b.price) * 100) : null; same = bucketKey(b) === bucketKey(lead);
-          mine = `<div><span>Model's pick</span><b>${esc(bucketShort(b))}</b><em>${pct(p[i])} vs ${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}${e == null ? "" : ` · edge ${e > 0 ? "+" : ""}${e}`}</em></div>`; } }
-      el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">${esc(prettyDate(dateISO))} · <a href="${c.kalshi}" target="_blank" rel="noopener">open market ↗</a></div>
-        <div class="kv"><div><span>Market leader</span><b>${esc(bucketShort(lead))}</b><em>${Math.round((lead.price || 0) * 100)}¢${lead.stale ? " at time of call" : ""}</em></div>${mine}
-        <div><span>Model vs market</span><b>${same == null ? "—" : same ? "Same bucket" : "Disagree"}</b></div></div>`;
+      const p = v ? alignProbs(v.latest.ml_bucket_probs, mk) : mk.map(() => 0), has = p.some((x) => x > 0);
+      const lead = mk.indexOf([...mk].sort((a, b) => (b.price || 0) - (a.price || 0))[0]), pick = has ? p.indexOf(Math.max(...p)) : -1;
+      const fee = (x) => Math.ceil(7 * x * (1 - x)) / 100;        // Kalshi's fee per $1 contract, rounded up to the cent
+      const done = !mk[0].stale && mk.some((b) => b.price >= 0.97);  // decided: prices are 1¢/99¢, an "edge" is meaningless
+      const rows = mk.map((b, i) => { const pr = b.price, net = !done && has && pr != null && pr > 0 && pr < 1 ? Math.round((p[i] - pr - fee(pr)) * 100) : null;
+        return `<tr><td${i === pick ? ' class="win"' : ""}>${esc(bucketShort(b))}${i === pick ? " · model" : ""}${i === lead ? ' <span class="muted">· leader</span>' : ""}</td>
+          <td>${pr != null ? Math.round(pr * 100) + "¢" : "—"}</td><td>${has ? pct(p[i]) : "—"}</td>
+          <td class="edge ${net > 2 ? "pos" : net < -2 ? "neg" : ""}">${net == null ? "—" : (net > 0 ? "+" : "") + net}</td>
+          <td class="payout">${pr != null && pr > 0.01 && pr < 0.99 ? "$" + (1 / pr).toFixed(2) : "—"}</td></tr>`; }).join("");
+      const verdict = done ? `Decided: the market has settled on <b>${esc(bucketShort(mk[lead]))}</b>. The model's final call was ${has ? `<b>${esc(bucketShort(mk[pick]))}</b>` : "not available"}.` : !has ? "No model call for this day yet." : pick === lead ? `Model and market agree on <b>${esc(bucketShort(mk[pick]))}</b>.` : `Model favours <b>${esc(bucketShort(mk[pick]))}</b>; the market favours <b>${esc(bucketShort(mk[lead]))}</b>.`;
+      el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">${esc(prettyDate(dateISO))} · ${mk[0].stale ? "prices at time of call" : "live prices"} · <a href="${c.kalshi}" target="_blank" rel="noopener">open market ↗</a></div>
+        <div class="tablewrap"><table><thead><tr><th>Bucket</th><th>Price</th><th>Model</th><th>Edge after fee</th><th>$1 pays</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="verdict">${verdict}</div>`;
     }
 
     /* 7 · track record */
@@ -725,6 +792,38 @@
         <div><b>3 · Turn it into bucket odds</b>The spread of its own past misses — measured only on days it had not seen — becomes a probability for every bucket. Markets settle on the NWS climate report for ${esc(CITIES[city].station)}, which uses local standard time. ${wfAll?.model?.n ? `Checked on ${wfAll.model.n} out-of-sample days.` : ""}</div>`;
     }
 
+    /* Why tab: one plain-English paragraph before the cards */
+    function renderRead() {
+      const L = state.lean, f = state.flip, parts = [];
+      let head = "Reading the sky", tone = "", short = "See what's behind today's number";
+      if (L && L.tot >= 3) {
+        if (L.cool >= L.tot * 0.75) { head = "The sky leans cool today"; tone = "cool"; short = `Signals lean cool (${L.cool} of ${L.tot})`; }
+        else if (L.warm >= L.tot * 0.75) { head = "The sky leans warm today"; tone = "warm"; short = `Signals lean warm (${L.warm} of ${L.tot})`; }
+        else { head = "Mixed signals today"; short = `Mixed signals (${L.warm} warm, ${L.cool} cool)`; }
+        parts.push(`${L.warm} of ${L.tot} atmospheric signals point warmer and ${L.cool} point cooler.`);
+      }
+      if (L && L.sea) parts.push(city === "lax" ? "The marine layer is onshore, which holds the coast down." : "A sea breeze is in play, which can cut the high quickly.");
+      if (L && L.plume) parts.push("Thin high cloud is dimming the sun.");
+      if (L && L.rainPct != null && L.rainPct >= 50) parts.push(`Rain is likely later (${L.rainPct}%).`);
+      if (state.spread != null) parts.push(state.spread >= 5 ? `The weather models are ${state.spread.toFixed(1)}° apart, so the pick is less certain than usual.` : `The weather models agree within ${state.spread.toFixed(1)}°.`);
+      if (state.hrrrDiff != null && Math.abs(state.hrrrDiff) >= 2) parts.push(state.hrrrDiff < 0 ? `The short-range HRRR model is ${Math.abs(state.hrrrDiff).toFixed(1)}° colder than NWS — often a sign of a cap NWS has not caught.` : `The short-range HRRR model is ${state.hrrrDiff.toFixed(1)}° warmer than NWS.`);
+      const lvl = f?.flip_risk?.level, bp = f?.blow_past_risk?.level;
+      if (lvl) parts.push(`Risk that the pick changes before settlement is ${lvl.toLowerCase()}${bp && bp !== "NONE" ? `, and the risk the high overshoots the bucket is ${bp.toLowerCase()}` : ""}.`);
+      $("read").className = `read ${tone}`;
+      $("read").innerHTML = `<h2>${head}</h2><p>${parts.map(esc).join(" ") || "Live diagnostics are still loading."}</p>`;
+      $("read-link").innerHTML = `<b>${esc(short)}.</b> ${esc(parts.slice(1, 3).join(" "))}<span>See why →</span>`;
+      const risky = lvl === "HIGH" || bp === "HIGH", watch = risky || lvl === "MODERATE" || lvl === "MEDIUM" || bp === "MEDIUM";
+      $("why-dot").hidden = !watch; $("why-dot").className = `tdot${risky ? " bad" : ""}`;
+    }
+
+    const TABS = ["today", "why", "market", "record", "history"];
+    function setTab(name, push = true) {
+      if (!TABS.includes(name)) name = "today";
+      document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
+      document.querySelectorAll("[data-tab]").forEach((b) => { const on = b.dataset.tab === name; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on) b.scrollIntoView({ block: "nearest", inline: "nearest" }); });
+      if (push) { history.replaceState(null, "", name === "today" ? location.pathname + location.search : `#${name}`); window.scrollTo({ top: 0 }); }
+    }
+
     function render() {
       const c = CITIES[city];
       document.querySelectorAll("[data-city]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.city === city)));
@@ -740,7 +839,8 @@
       $("banner").innerHTML = banner;
       renderReadings();
       renderCard($("card-today"), "Today", state.today); renderCard($("card-tomorrow"), "Tomorrow", state.tomorrow);
-      renderFlip(); renderLive(); renderSources(); renderStations(); renderAtm();
+      state.lean = null; state.spread = null; state.hrrrDiff = null;
+      renderFlip(); renderLive(); renderSources(); renderStations(); renderAtm(); renderRead();
       renderKalshi($("kalshi-today"), "today", state.today); renderKalshi($("kalshi-tomorrow"), "tomorrow", state.tomorrow);
       renderBoard(); renderChart(); renderRecent(); renderHow();
       $("foot-gen").textContent = state.board?.generated ? `Track record through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";
@@ -749,6 +849,16 @@
     /* chrome */
     document.querySelectorAll("[data-city]").forEach((b) => b.addEventListener("click", () => { city = b.dataset.city; localStorage.setItem("selectedCity", city); for (const k in nudge) delete nudge[k]; load().catch(console.error); }));
     document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => { win = b.dataset.win; render(); }));
+    document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    document.querySelector(".tabs").addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const cur = TABS.indexOf(document.querySelector('[data-tab][aria-selected="true"]').dataset.tab);
+      const next = TABS[(cur + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+      setTab(next); $("tab-" + next).focus();
+    });
+    document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) setTab(g.dataset.goto); });
+    window.addEventListener("hashchange", () => setTab(location.hash.slice(1), false));
+    setTab(location.hash.slice(1), false);
     document.querySelectorAll("[data-rng]").forEach((b) => b.addEventListener("click", () => { rng = +b.dataset.rng; renderChart(); }));
     $("more").addEventListener("click", () => { nDays += 30; renderRecent(); });
     const rerenderCard = (d) => renderCard($(d === state.today ? "card-today" : "card-tomorrow"), d === state.today ? "Today" : "Tomorrow", d);
