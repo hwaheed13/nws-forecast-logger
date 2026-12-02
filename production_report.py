@@ -83,6 +83,8 @@ def load_ledger(prefix: str) -> dict[str, dict]:
             mlf = r.get("ml_f_canonical") or r.get("ml_f")
             if mlf:
                 row.setdefault("ml_f", mlf)
+            if r.get("ml_f"):
+                row["ml_latest"] = r["ml_f"]      # final same-day call
             if r.get("ml_bucket_canonical"):
                 row.setdefault("ml_bucket", r["ml_bucket_canonical"])
             if r.get("ml_version"):
@@ -168,10 +170,16 @@ def build_scoreboard(city: str, windows=(30, 90, None)) -> dict:
             # v17 is a walk-forward BACKTEST until it has its own ledger days.
             "v17_backtest": contender_stats([d for d in common if d in bt], bt, actuals, ledger),
         }
-    for d in sorted(actuals)[-120:]:
+    for d in sorted(actuals)[-180:]:
         par = (ledger.get(d) or {}).get("parity")
         row = {"date": d, "actual": actuals[d], "parity": par,
                "ml_version": (ledger.get(d) or {}).get("ml_version")}
+        try:
+            latest = float((ledger.get(d) or {}).get("ml_latest"))
+            row["ml_latest"] = round(latest, 1)
+            row["ml_latest_hit"] = same_bucket(latest, actuals[d], par)
+        except (TypeError, ValueError):
+            pass
         for name, src in (("ml", ml), ("nws", nws_db), ("accu", accu_db), ("v17_bt", bt)):
             if d in src:
                 row[name] = round(src[d], 1)

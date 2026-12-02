@@ -129,6 +129,34 @@
     .outcome.l { background: var(--miss-soft); } .outcome.l b:first-child { color: var(--miss); }
     .note { margin-top: 14px; font-size: 13px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 9px 12px; }
 
+
+    /* live tiles */
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+    .tile span { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tile b { display: block; font: 600 24px/1.25 var(--ui); letter-spacing: -.01em; }
+    .tile em { font-style: normal; font-size: 12px; color: var(--ink-3); }
+    .tile.key b { color: var(--model-ink); }
+    .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 14px 18px; }
+    .kv div span { display: block; font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); }
+    .kv div b { font-size: 16px; font-weight: 600; }
+    .kv div em { font-style: normal; font-size: 12px; color: var(--ink-3); display: block; }
+    .risk { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+    .risk.LOW, .risk.NONE { background: var(--hit-soft); color: var(--hit); border-color: transparent; }
+    .risk.MODERATE, .risk.MEDIUM { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+    .risk.HIGH { background: var(--miss-soft); color: var(--miss); border-color: transparent; }
+    .signals { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); }
+    /* chart */
+    .chartbox { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px 10px; }
+    .chartbox svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .readout { min-height: 22px; font-size: 13.5px; color: var(--ink-2); margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    .readout b { color: var(--ink); font-weight: 600; }
+    .key-line { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+    .axis text { font: 11px var(--ui); fill: var(--ink-3); }
+    .axis line, .grid line { stroke: var(--line); }
+    td.win { font-weight: 600; color: var(--model-ink); }
+    .more { margin: 12px auto 0; display: block; }
+
     /* sections */
     section { margin-top: 40px; }
     .sec-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -207,10 +235,16 @@
     <div id="banner"></div>
 
     <main>
+      <div class="tiles" id="tiles" aria-label="Live readings"></div>
       <div class="hero">
         <article class="card" id="card-today" aria-live="polite"></article>
         <article class="card" id="card-tomorrow" aria-live="polite"></article>
       </div>
+
+      <section aria-labelledby="h-cond">
+        <div class="sec-head"><div><h2 id="h-cond">What the sky is doing</h2><p>Live atmospheric readings behind today's number, and how likely the pick is to change before settlement.</p></div></div>
+        <div class="board"><div class="panel" id="atm"></div><div class="panel" id="flip"></div></div>
+      </section>
 
       <section aria-labelledby="h-board">
         <div class="sec-head">
@@ -227,9 +261,22 @@
         <div class="board" id="board"></div>
       </section>
 
+      <section aria-labelledby="h-chart">
+        <div class="sec-head">
+          <div><h2 id="h-chart">Forecast vs. what happened</h2><p>The official high each day against what the model, AccuWeather and NWS said the day before.</p></div>
+          <div class="seg" role="group" aria-label="Chart range" id="rng">
+            <button type="button" data-rng="30">30 days</button>
+            <button type="button" data-rng="60">60 days</button>
+            <button type="button" data-rng="180">6 months</button>
+          </div>
+        </div>
+        <div class="chartbox"><div class="readout" id="readout"></div><div id="chart"></div></div>
+      </section>
+
       <section aria-labelledby="h-recent">
-        <div class="sec-head"><div><h2 id="h-recent">Recent days</h2><p>The settled high, and whether each day-before forecast landed in the winning bucket.</p></div></div>
+        <div class="sec-head"><div><h2 id="h-recent">Day by day</h2><p>The winning bucket, what the model said, and whether it — and each free forecast — landed in it.</p></div></div>
         <div class="tablewrap"><table id="recent"><thead></thead><tbody></tbody></table></div>
+        <button type="button" class="ghost more" id="more">Show more days</button>
       </section>
 
       <section aria-labelledby="h-how">
@@ -266,7 +313,7 @@
              series: "KXHIGHLAX", prefix: "lax_", kalshi: "https://kalshi.com/markets/kxhighlax/highest-temperature-in-los-angeles" },
     };
     let city = CITIES[localStorage.getItem("selectedCity")] ? localStorage.getItem("selectedCity") : "nyc";
-    let win = "last_30d";
+    let win = "last_30d", rng = 60, nDays = 14;
     let state = { rows: [], market: {}, obs: null, board: null, meta: null, loadedAt: null };
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -326,6 +373,13 @@
     async function load() {
       const c = CITIES[city], today = isoIn(c.tz), tomorrow = addDays(today, 1);
       const cols = "target_date,lead_used,timestamp,ml_f,ml_bucket,ml_confidence,ml_bucket_probs,ml_bucket_canonical,ml_f_canonical,ml_version,nws_d0,nws_d1,accuweather,kalshi_market_snapshot";
+      const soft = (pr) => pr.catch(() => null);
+      const dsm = city === "nyc" ? soft(fetch("/api/nws-dsm?issuedby=NYC&site=NWS&product=DSM").then((r) => r.ok ? r.text() : null)) : Promise.resolve(null);
+      const [now, six, dsmTxt, atm, flip] = await Promise.all([
+        soft(getJSON(`/api/nws-current-temp?station=${c.station}`)),
+        soft(getJSON(`/api/nws-6hr-json?station=${c.station}&tz=${encodeURIComponent(c.tz)}`)),
+        dsm, soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
+      ]);
       const [pred, mT, mM, obs, board, meta] = await Promise.all([
         sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow])
           .not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
@@ -333,7 +387,7 @@
         getJSON(`/api/nws-high-so-far?station=${c.station}&tz=${encodeURIComponent(c.tz)}`).catch(() => null),
         repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
       ]);
-      state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, board, meta, today, tomorrow, loadedAt: new Date() };
+      state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, board, meta, today, tomorrow, loadedAt: new Date(), now, six, dsmTxt, atm, flip };
       render();
     }
 
@@ -428,6 +482,105 @@
       el.innerHTML = head(settled ? `<span class="chip">Decided</span>` : chip) + outcome + body + (facts.length ? `<div class="facts">${facts.join("")}</div>` : "") + (settled ? "" : note);
     }
 
+    const deg = (v, d = 0) => v == null || !Number.isFinite(Number(v)) ? "—" : Number(v).toFixed(d) + "°";
+    function parseDSM(txt) {
+      // "KNYC DS 1600 01/12 491459/ 420806//" → max 49 at 14:59, min 42 at 08:06
+      const m = txt && /\bDS\s+\d{4}\s+\d\d\/\d\d\s+(-?\d{2,3})(\d{2})(\d{2})\//.exec(txt.replace(/<[^>]+>/g, " "));
+      if (!m) return null;
+      const h = +m[2], ampm = h >= 12 ? "PM" : "AM";
+      return { max: +m[1], at: `${((h + 11) % 12) + 1}:${m[3]} ${ampm}` };
+    }
+    function renderTiles() {
+      const c = CITIES[city], t = dayView(state.today), m = dayView(state.tomorrow), o = state.obs, tiles = [];
+      const tile = (label, val, sub = "", key = false) => tiles.push(`<div class="tile${key ? " key" : ""}"><span>${label}</span><b>${val}</b><em>${sub || "&nbsp;"}</em></div>`);
+      const lead = (v) => { if (!v || !v.market) return null; const b = [...v.market].sort((a, b2) => (b2.price || 0) - (a.price || 0))[0]; return b && b.price != null ? b : null; };
+      if (state.now?.currentF != null) tile("Temperature now", deg(state.now.currentF, 0), c.station);
+      if (o?.highF != null) {
+        const night = o.overnightMaxF != null && o.overnightMaxF > o.highF;
+        tile("High so far today", deg(night ? o.overnightMaxF : o.highF, 1), (night ? o.overnightMaxAt : o.atISO) ? `at ${esc(clock(night ? o.overnightMaxAt : o.atISO, c.tz))}` : "");
+      }
+      if (state.six?.value != null) tile("6-hour max", deg(state.six.value), esc(state.six.time || ""));
+      const d = parseDSM(state.dsmTxt);
+      if (d) tile("Daily summary high", deg(d.max), `NWS DSM · ${d.at}`);
+      if (t) {
+        const r = t.latest;
+        tile("Model · today", deg(r.ml_f, 1), "point estimate", true);
+        if ((r.nws_d0 ?? r.nws_d1) != null) tile("NWS · today", deg(r.nws_d0 ?? r.nws_d1));
+        if (r.accuweather != null) tile("AccuWeather · today", deg(r.accuweather));
+        const b = lead(t); if (b) tile("Kalshi leader · today", esc(b.lo == null ? `≤ ${b.hi}°` : b.hi == null ? `≥ ${b.lo}°` : `${b.lo}–${b.hi}°`), `${Math.round(b.price * 100)}¢`);
+      }
+      if (m) {
+        const r = m.latest;
+        tile("Model · tomorrow", deg(r.ml_f, 1), "point estimate", true);
+        if ((r.nws_d1 ?? r.nws_d0) != null) tile("NWS · tomorrow", deg(r.nws_d1 ?? r.nws_d0));
+        if (r.accuweather != null) tile("AccuWeather · tomorrow", deg(r.accuweather));
+        const b = lead(m); if (b) tile("Kalshi leader · tomorrow", esc(b.lo == null ? `≤ ${b.hi}°` : b.hi == null ? `≥ ${b.lo}°` : `${b.lo}–${b.hi}°`), `${Math.round(b.price * 100)}¢`);
+      }
+      $("tiles").innerHTML = tiles.join("");
+    }
+
+    function renderConditions() {
+      const a = state.atm, f = state.flip;
+      const kv = (label, val, sub = "") => `<div><span>${label}</span><b>${val}</b>${sub ? `<em>${sub}</em>` : ""}</div>`;
+      if (!a || !a.current) $("atm").innerHTML = `<h3>Atmosphere</h3><div class="cap">Live atmospheric readings are unavailable right now.</div>`;
+      else {
+        const cu = a.current, pk = a.peak_heating || {}, pr = a.precip_forecast || {}, mo = a.morning || {};
+        $("atm").innerHTML = `<h3>Atmosphere</h3><div class="cap">Now, and the forecast for this afternoon's peak-heating window</div><div class="kv">
+          ${kv("Cloud cover now", cu.cloud_cover_now != null ? Math.round(cu.cloud_cover_now) + "%" : "—", pk.cloud_cover_pct != null ? `peak window ${Math.round(pk.cloud_cover_pct)}%` : "")}
+          ${kv("Sunshine now", cu.solar_now_wm2 != null ? Math.round(cu.solar_now_wm2) + " W/m²" : "—", pk.solar_peak_wm2 != null ? `peak ${Math.round(pk.solar_peak_wm2)} W/m²` : "")}
+          ${kv("Wind", cu.wind_mph != null ? `${esc(cu.wind_dir_card || "")} ${Math.round(cu.wind_mph)} mph` : "—", cu.sea_breeze ? "sea breeze" : "no sea breeze")}
+          ${kv("Dew point", deg(cu.dewpoint_now), pk.dewpoint_mean != null ? `peak window ${deg(pk.dewpoint_mean)}` : "")}
+          ${kv("Air at 925 mb", deg(cu.temp_925hPa_now, 1), pk.temp_925hPa != null ? `peak window ${deg(pk.temp_925hPa, 1)}` : "")}
+          ${kv("Air at 850 mb", deg(cu.temp_850hPa_now, 1), pk.warm_advection ? `${esc(pk.warm_advection)} advection` : "")}
+          ${kv("Mixing height", pk.bl_height_max_m != null ? Math.round(pk.bl_height_max_m).toLocaleString() + " m" : "—", esc(pk.bl_category || ""))}
+          ${kv("Rain rest of day", pr.max_prob_rest_pct != null ? `${Math.round(pr.max_prob_rest_pct)}% chance` : "—")}
+          ${kv("6 AM temperature", deg(mo.temp_6am, 1))}
+        </div>`;
+      }
+      if (!f || !f.flip_risk) $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Reversal-risk signals are unavailable right now.</div>`;
+      else {
+        const h = f.history || {}, sig = (f.signals || []).slice(0, 5);
+        const pc = (v) => v == null ? "—" : Math.round(v * (v <= 1 ? 100 : 1)) + "%";
+        $("flip").innerHTML = `<h3>Reversal risk</h3><div class="cap">Will today's pick change before settlement?</div><div class="kv">
+          ${kv("Pick flips", `<span class="risk ${esc(f.flip_risk.level)}">${esc(f.flip_risk.level)}</span>`, esc(f.flip_risk.summary || ""))}
+          ${kv("High blows past it", `<span class="risk ${esc(f.blow_past_risk?.level || "")}">${esc(f.blow_past_risk?.level || "—")}</span>`)}
+          ${kv("Past flip rate", pc(h.flip_rate), h.days_sampled ? `${h.days_sampled} days sampled` : "")}
+          ${kv("First call won", pc(h.canonical_win_pct))}
+        </div>${sig.length ? `<ul class="signals">${sig.map((x) => `<li>${esc(typeof x === "string" ? x : (x.label || x.name || x.summary || JSON.stringify(x)))}</li>`).join("")}</ul>` : ""}`;
+      }
+    }
+
+    function renderChart() {
+      const all = state.board?.daily || [], days = all.slice(-rng), box = $("chart");
+      document.querySelectorAll("[data-rng]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.rng === rng)));
+      if (days.length < 2) { box.innerHTML = `<div class="cap">No settled days published yet.</div>`; $("readout").innerHTML = ""; return; }
+      const W = 1000, H = 300, L = 36, R = 8, T = 10, B = 26;
+      const series = [["nws", "NWS", "var(--ink-3)", 1.4], ["accu", "AccuWeather", "var(--market)", 1.6], ["ml", "Model first call", "var(--model)", 2], ["actual", "Official high", "var(--ink)", 2.6]];
+      const vals = days.flatMap((d) => series.map(([k]) => d[k]).filter((v) => v != null));
+      const lo = Math.floor((Math.min(...vals) - 2) / 5) * 5, hi = Math.ceil((Math.max(...vals) + 2) / 5) * 5;
+      const x = (i) => L + (W - L - R) * i / (days.length - 1), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+      const path = (k) => { let d = "", pen = false; days.forEach((r, i) => { if (r[k] == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(r[k]).toFixed(1)}`; pen = true; }); return d; };
+      const step = (hi - lo) > 40 ? 10 : 5, grid = [];
+      for (let v = lo; v <= hi; v += step) grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}°</text>`);
+      const every = Math.ceil(days.length / 8), xl = days.map((r, i) => i % every === 0 ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${esc(prettyDate(r.date, { month: "short", day: "numeric" }))}</text>` : "").join("");
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Official high versus day-before forecasts">
+        <g class="grid axis">${grid.join("")}${xl}</g>
+        ${series.map(([k, , col, w]) => `<path d="${path(k)}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
+        <line id="guide" y1="${T}" y2="${H - B}" stroke="var(--line-2)" stroke-dasharray="3 3" visibility="hidden"/>
+        <rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg>`;
+      const legend = series.slice().reverse().map(([, n, col]) => `<span><i class="key-line" style="background:${col}"></i>${n}</span>`).join("");
+      const show = (i) => {
+        if (i == null) { $("readout").innerHTML = legend; return; }
+        const r = days[i];
+        $("readout").innerHTML = `<b>${esc(prettyDate(r.date))}</b>` + series.slice().reverse().map(([k, n, col]) => `<span><i class="key-line" style="background:${col}"></i>${n} <b>${deg(r[k], r[k] % 1 ? 1 : 0)}</b></span>`).join("");
+      };
+      show(null);
+      const svg = box.querySelector("svg"), guide = svg.querySelector("#guide");
+      const at = (ev) => { const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * W; return Math.max(0, Math.min(days.length - 1, Math.round((px - L) / (W - L - R) * (days.length - 1)))); };
+      svg.addEventListener("pointermove", (ev) => { const i = at(ev); guide.setAttribute("x1", x(i)); guide.setAttribute("x2", x(i)); guide.setAttribute("visibility", "visible"); show(i); });
+      svg.addEventListener("pointerleave", () => { guide.setAttribute("visibility", "hidden"); show(null); });
+    }
+
     const pct = (v) => v == null ? "—" : Math.round(v * 100) + "%";
     function renderBoard() {
       const el = $("board"), sbd = state.board;
@@ -462,14 +615,15 @@
     }
 
     function renderRecent() {
-      const t = $("recent"), days = (state.board?.daily || []).slice(-14).reverse();
-      t.tHead.innerHTML = `<tr><th>Date</th><th>Official high</th><th>Winning bucket</th><th>Our first call</th><th>AccuWeather</th><th>NWS</th><th>v17 backtest</th></tr>`;
-      const cell = (v, hit) => v == null ? `<td class="muted">—</td>` : `<td>${Number(v).toFixed(v % 1 ? 1 : 0)}°<span class="res ${hit === 1 ? "w" : hit === 0 ? "l" : ""}">${hit === 1 ? "✓" : hit === 0 ? "✗" : ""}</span></td>`;
-      t.tBodies[0].innerHTML = days.map((d) => {
-        let wb = "—";
-        if (d.parity != null) { const a = roundHalfUp(d.actual), lo = Math.floor((a - d.parity) / 2) * 2 + d.parity; wb = `${lo}°–${lo + 1}°`; }
-        return `<tr><td>${esc(prettyDate(d.date))}</td><td class="actual">${Math.round(d.actual)}°</td><td>${wb}</td>${cell(d.ml, d.ml_hit)}${cell(d.accu, d.accu_hit)}${cell(d.nws, d.nws_hit)}${cell(d.v17_bt, d.v17_bt_hit)}</tr>`;
-      }).join("") || `<tr><td colspan="7" class="muted">No settled days published yet.</td></tr>`;
+      const all = state.board?.daily || [], t = $("recent"), days = all.slice(-nDays).reverse();
+      t.tHead.innerHTML = `<tr><th>Date</th><th>Official high</th><th>Winner</th><th>Model said (first call)</th><th>Model final call</th><th>AccuWeather</th><th>NWS</th></tr>`;
+      const bucketOf = (v, par) => { if (v == null || par == null) return null; const a = roundHalfUp(v), lo = Math.floor((a - par) / 2) * 2 + par; return `${lo}–${lo + 1}°`; };
+      const res = (hit) => `<span class="res ${hit === 1 ? "w" : hit === 0 ? "l" : ""}">${hit === 1 ? "✓" : hit === 0 ? "✗" : ""}</span>`;
+      const call = (v, hit, par) => v == null ? `<td class="muted">—</td>` : `<td>${bucketOf(v, par) ? `<b>${bucketOf(v, par)}</b> <span class="muted">${Number(v).toFixed(1)}°</span>` : `${Number(v).toFixed(1)}°`}${res(hit)}</td>`;
+      const pub = (v, hit) => v == null ? `<td class="muted">—</td>` : `<td>${Math.round(v)}°${res(hit)}</td>`;
+      t.tBodies[0].innerHTML = days.map((d) => `<tr><td>${esc(prettyDate(d.date))}</td><td class="actual">${Math.round(d.actual)}°</td><td class="win">${bucketOf(d.actual, d.parity) || "—"}</td>${call(d.ml, d.ml_hit, d.parity)}${call(d.ml_latest, d.ml_latest_hit, d.parity)}${pub(d.accu, d.accu_hit)}${pub(d.nws, d.nws_hit)}</tr>`).join("")
+        || `<tr><td colspan="7" class="muted">No settled days published yet.</td></tr>`;
+      $("more").hidden = nDays >= all.length;
     }
 
     function renderHow() {
@@ -500,7 +654,7 @@
       $("banner").innerHTML = banner;
       renderCard($("card-today"), "Today", state.today);
       renderCard($("card-tomorrow"), "Tomorrow", state.tomorrow);
-      renderBoard(); renderRecent(); renderHow();
+      renderTiles(); renderConditions(); renderBoard(); renderChart(); renderRecent(); renderHow();
       $("foot-gen").textContent = state.board?.generated ? `Scoreboard through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";
     }
 
@@ -509,6 +663,8 @@
       city = b.dataset.city; localStorage.setItem("selectedCity", city); load().catch(console.error);
     }));
     document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => { win = b.dataset.win; render(); }));
+    document.querySelectorAll("[data-rng]").forEach((b) => b.addEventListener("click", () => { rng = +b.dataset.rng; renderChart(); }));
+    $("more").addEventListener("click", () => { nDays += 30; renderRecent(); });
     (function theme() {
       const order = ["system", "dark", "light"], label = document.querySelector(".theme-label");
       const norm = (p) => (p === "dark" || p === "light") ? p : "system";
