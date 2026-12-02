@@ -87,6 +87,12 @@
     .box .big small { font-size: 13px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; margin-left: 6px; }
     .box .minis { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 13px; color: var(--ink-2); }
     .box .minis b { color: var(--ink); font-weight: 600; }
+    .trail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); display: grid; gap: 6px; }
+    .trail h4 { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+    .trail ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; }
+    .trail li { white-space: nowrap; } .trail li span { color: var(--ink-3); margin-right: 4px; } .trail li:last-child b { color: var(--ink); }
+    .trail li b { font-weight: 600; color: var(--ink-2); }
+    .trail button { justify-self: start; border: 0; background: none; padding: 0; color: var(--model-ink); font-size: 12.5px; font-weight: 600; }
 
     .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px 18px; min-width: 0; }
     .eyebrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
@@ -504,12 +510,26 @@
       const fc = (v, isToday) => { const r = v && v.latest; const nws = r ? (isToday ? (r.nws_d0 ?? r.nws_d1) : (r.nws_d1 ?? r.nws_d0)) : null;
         return `<div class="big">${deg(nws)}<small>NWS</small></div><div class="minis"><span>AccuWeather <b>${deg(r && r.accuweather)}</b></span><span>Model <b>${deg(r && r.ml_f, 1)}</b></span></div>`; };
       $("readings").innerHTML = `
-        <div class="box"><h3>Today's forecast</h3>${fc(t, true)}</div>
+        <div class="box"><h3>Today's latest forecast</h3>${fc(t, true)}<div class="trail" id="trail-today"></div></div>
         <div class="box"><h3>${d ? "Daily summary high" : "High so far"}</h3><div class="big">${d ? deg(d.max) : deg(oh && oh.v, 1)}<small>${d ? esc(d.at) : oh && oh.at ? esc(clock(oh.at, c.tz)) : ""}</small></div>
           <div class="minis">${d && oh ? `<span>Station high so far <b>${deg(oh.v, 1)}</b></span>` : `<span>${c.station} · preliminary until the climate report</span>`}</div></div>
         <div class="box"><h3>Observed</h3><div class="big">${deg(state.now && state.now.currentF)}<small>now</small></div>
           <div class="minis">${state.six && state.six.value != null ? `<span>6-hour max <b>${deg(state.six.value)}</b></span>${state.six.time ? `<span>${esc(state.six.time)}</span>` : ""}` : `<span>${c.station} · ${esc(c.place)}</span>`}</div></div>
-        <div class="box"><h3>Tomorrow's forecast</h3>${fc(m, false)}</div>`;
+        <div class="box"><h3>Tomorrow's latest forecast</h3>${fc(m, false)}<div class="trail" id="trail-tomorrow"></div></div>`;
+      renderTrails().catch(console.error);
+    }
+
+    /* Every logged version of today's and tomorrow's forecast, with its time — as the classic page listed them */
+    async function renderTrails() {
+      const c = CITIES[city], logs = await loadLogs(), today = state.today;
+      const stamp = (t, target) => { const d = isoIn(c.tz, new Date(t)), hm = new Date(t).toLocaleTimeString("en-GB", { timeZone: c.tz, hour: "2-digit", minute: "2-digit" }); return d === today ? hm : `${new Date(t).toLocaleDateString("en-US", { timeZone: c.tz, weekday: "short" })} ${hm}`; };
+      const list = (pts) => { const out = []; let prev = null; for (const p of [...pts].sort((a, b) => a.t - b.t)) { if (prev === p.v) continue; out.push(p); prev = p.v; } return out; };
+      for (const [id, date] of [["trail-today", state.today], ["trail-tomorrow", state.tomorrow]]) {
+        const el = $(id); if (!el) continue;
+        const block = (name, pts) => { const l = list(pts || []); return l.length ? `<div><h4>${name} · ${l.length} version${l.length === 1 ? "" : "s"}</h4><ul>${l.slice(-8).map((p) => `<li><span>${esc(stamp(p.t))}</span><b>${Math.round(p.v)}°</b></li>`).join("")}</ul></div>` : ""; };
+        const html = block("NWS forecasts", logs.nws.fc[date]) + block("AccuWeather forecasts", logs.accu.fc[date]);
+        el.innerHTML = html ? html + `<button type="button" data-goto="changes" data-rev-go="${id === "trail-today" ? "today" : "tomorrow"}">See all changes →</button>` : "";
+      }
     }
 
     /* 2 · prediction cards */
@@ -549,9 +569,15 @@
           const tbl = body.slice(body.indexOf('<div class="dist"'));
           body = `<div class="pick"><div class="bucket">${esc(bucketText(settled))}</div><div class="conf"><b class="${hit ? "hit" : "miss"}">${hit ? "Hit" : "Miss"}</b><span>settled by the market</span></div></div>
             <div class="sub">${firstB ? "First call" : "The call"} was <b>${esc(bucketText(graded))}</b>${v.firstCall ? ` (${Number(v.firstCall.ml_f_canonical).toFixed(1)}°F)` : ""} · final call ${esc(bucketText(buckets[top]))} at ${Math.round(p[top] * 100)}%</div>` + tbl;
-        } else if (v.firstCall && !shift) {
+        }
+        if (!settled && !shift) {
+          // "Prediction shifted today — A → B": every bucket the model has held for this day, in order.
+          const seq = []; for (const row of [...v.rows].reverse()) { const b = buckets.find((x) => bucketKey(x) === row.ml_bucket); if (b && (!seq.length || bucketKey(seq[seq.length - 1]) !== bucketKey(b))) seq.push(b); }
+          if (seq.length > 1) note += `<div class="note"><b>Prediction shifted</b> — ${seq.slice(-5).map((b) => esc(bucketText(b))).join(" → ")}</div>`;
+        }
+        if (!settled && v.firstCall && !shift) {
           const fc = v.firstCall, fb = buckets.find((b) => bucketKey(b) === fc.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(fc.ml_f_canonical)));
-          if (fb && bucketKey(fb) !== bucketKey(buckets[top])) note = `<div class="note">First call: <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F) — the one that gets graded.</div>`;
+          if (fb && bucketKey(fb) !== bucketKey(buckets[top])) note += `<div class="note">First call: <b>${esc(bucketText(fb))}</b> (${Number(fc.ml_f_canonical).toFixed(1)}°F) — the one that gets graded.</div>`;
         }
       }
       const slider = buckets && !settled ? `<div class="nudge"><label for="n-${dateISO}">Think it runs warmer or cooler?</label>
@@ -961,7 +987,7 @@ const fin = w.production_ml_final;
       const next = TABS[(cur + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
       setTab(next); $("tab-" + next).focus();
     });
-    document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) setTab(g.dataset.goto); });
+    document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (!g) return; if (g.dataset.revGo) { revKey = g.dataset.revGo; renderChanges().catch(console.error); } setTab(g.dataset.goto); });
     window.addEventListener("hashchange", () => setTab(location.hash.slice(1), false));
     setTab(location.hash.slice(1), false);
     document.querySelectorAll("[data-rng]").forEach((b) => b.addEventListener("click", () => { rng = +b.dataset.rng; renderChart(); }));
