@@ -149,8 +149,26 @@
     .res.w { background: var(--hit-soft); color: var(--hit); } .res.l { background: var(--miss-soft); color: var(--miss); }
     td.actual { font-weight: 600; } td.win { font-weight: 600; color: var(--model-ink); }
     .wbar { display: inline-block; height: 8px; border-radius: 4px; background: var(--model); vertical-align: middle; min-width: 2px; }
-    .lean.cold { color: #2f6fb3; } .lean.warm { color: var(--miss); }
-    :root[data-theme="dark"] .lean.cold { color: #7fb4ea; }
+    .lean.cold { color: var(--cold); } .lean.warm { color: var(--miss); }
+
+
+    :root { --cold: #2f6fb3; } :root[data-theme="dark"] { --cold: #7fb4ea; }
+    .sigs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+    .sig { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+    .sig.acc { border-left: 3px solid var(--acc, var(--model)); }
+    .sig span { display: block; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 4px; }
+    .sig b { display: block; font: 600 21px/1.2 var(--ui); letter-spacing: -.01em; }
+    .sig b small { font-size: 12px; font-weight: 500; color: var(--ink-3); margin-left: 4px; letter-spacing: 0; }
+    .sig em { display: block; font-style: normal; font-size: 12.5px; color: var(--ink-2); margin-top: 4px; line-height: 1.4; }
+    .t-good { color: var(--hit); } .t-warn { color: var(--warn); } .t-bad { color: var(--miss); } .t-cold { color: var(--cold); }
+    .consensus { margin-top: 14px; font-size: 13.5px; font-weight: 600; }
+    .nowcast { margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--warn); }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .pill { padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-3); }
+    .pill.on { background: var(--warn-soft); border-color: transparent; color: var(--warn); }
+    .pill.on.bad { background: var(--miss-soft); color: var(--miss); }
+    .subhead { margin: 18px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-3); }
+    .subhead small { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
     section { margin-top: 36px; }
     .sec-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -232,6 +250,7 @@
       <!-- 3–6 · Reversal risk, live sources, atmosphere, Kalshi -->
       <div class="stack">
         <div class="panel" id="flip"></div>
+        <div class="panel" id="live"></div>
         <div class="grid2">
           <div class="panel" id="sources"></div>
           <div class="panel" id="stations"></div>
@@ -504,7 +523,7 @@
       rows.push(row("AccuWeather", tl && tl.accuweather, ml && ml.accuweather, "accu_d1", "pub"));
       Object.entries(MODELS).filter(([k]) => !m || (m.inputs || []).includes(k)).sort((a, b) => (wt[b[0]] || 0) - (wt[a[0]] || 0))
         .forEach(([k, [, name]]) => rows.push(row(name, mod && mod[k] ? mod[k][0] : null, mod && mod[k] ? mod[k][1] : null, k)));
-      $("sources").innerHTML = `<h3>Live data sources</h3><div class="cap">What each forecast says, how it has been running lately at this station, and how much weight the model gives it</div>
+      $("sources").innerHTML = `<h3>What each forecast says</h3><div class="cap">How each source has been running lately at this station, and how much weight the model gives it</div>
         <div class="tablewrap"><table><thead><tr><th>Source</th><th>Today</th><th>Tomorrow</th><th>Lately runs</th><th style="text-align:left">Weight</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
     }
     function renderStations() {
@@ -521,21 +540,99 @@
       $("stations").innerHTML = `<h3>Nearby stations</h3><div class="cap">Observations feeding the model, as of ${state.snapAt ? esc(clock(state.snapAt, c.tz)) + " " + c.tzAbbr : "its last run"}</div><div class="kv">${cells.join("") || `<div class="muted">No readings in the latest snapshot.</div>`}</div>`;
     }
 
-    /* 5 · atmosphere */
+    /* 4a · live data source cards (the classic panel) */
+    const sigCard = (label, value, unit, tip, tone = "", acc = "") => `<div class="sig${acc ? " acc" : ""}"${acc ? ` style="--acc:var(--${acc})"` : ""}><span>${label}</span><b class="${tone}">${value}${unit ? `<small>${unit}</small>` : ""}</b>${tip ? `<em>${tip}</em>` : ""}</div>`;
+    const ago = (iso) => { if (!iso) return ""; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 0 || isNaN(m) ? "" : m < 90 ? `${m} min ago` : `~${Math.round(m / 60)} h ago`; };
+    const sgn = (v, d = 1) => v == null || isNaN(Number(v)) ? "–" : `${Number(v) >= 0 ? "+" : ""}${Number(v).toFixed(d)}°`;
+    function renderLive() {
+      const s = state.snap || {}, c = CITIES[city], t = dayView(state.today), d = parseDSM(state.dsmTxt), oh = obsHigh(), cards = [], j = (a) => a.filter(Boolean).join(" · ");
+      const nws = t ? (t.latest.nws_d0 ?? t.latest.nws_d1) : (s.nws_last ?? null);
+      // Primary station
+      const now = state.now?.currentF ?? s.obs_snap_temp, maxes = [s.obs_snap_max_so_far, state.six?.value, oh?.v].filter((v) => v != null).map(Number);
+      const rate = s.obs_snap_heating_rate, stall = s.obs_snap_heating_rate_delta;
+      cards.push(sigCard(`${c.station} · ${esc(c.place)}`, deg(now, 1), state.now?.currentF != null ? "live" : ago(s[`obs_snap_${c.station.toLowerCase()}_obs_at`]),
+        [maxes.length ? `Max ${deg(Math.max(...maxes))}` : "", d ? `DSM high ${deg(d.max)}` : "",
+         j([s.obs_snap_manh_temp != null ? `Manhattan mesonet ${deg(s.obs_snap_manh_temp, 1)}` : "", s.obs_snap_vs_forecast != null ? `vs forecast ${sgn(s.obs_snap_vs_forecast)}` : "",
+            rate != null && Math.abs(rate) >= 0.2 ? `${sgn(rate)}/hr` : "", stall != null && stall < -0.8 ? `stalling ${Number(stall).toFixed(1)}°/hr` : ""])].filter(Boolean).join("<br>") || "–", "", "model"));
+      // Regional pair (coast vs inland)
+      const [n1, n2] = city === "lax" ? ["LAX", "Burbank"] : ["JFK", "LaGuardia"], s1 = s.obs_snap_jfk, s2 = s.obs_snap_lga;
+      if (s1 != null || s2 != null) { const grad = s1 != null && s2 != null ? Number(s2) - Number(s1) : null, marine = grad != null && grad >= 3;
+        cards.push(sigCard(`${n1} / ${n2}`, `${deg(s1)} / ${deg(s2)}`, "", j([grad != null ? `Gradient ${Math.abs(grad).toFixed(1)}°` : "", marine ? (city === "lax" ? "marine layer pinned to coast" : "sea breeze") : "", s.obs_snap_regional_vs_nws != null ? `vs NWS ${sgn(s.obs_snap_regional_vs_nws)}` : ""]), marine ? "t-warn" : "", marine ? "warn" : "model")); }
+      // Synoptic network
+      if (s.obs_snap_syn_mean != null) cards.push(sigCard("Synoptic network", deg(s.obs_snap_syn_mean, 1), "mean",
+        j([s.obs_snap_syn_min != null && s.obs_snap_syn_max != null ? `Range ${deg(s.obs_snap_syn_min)}–${deg(s.obs_snap_syn_max)}` : "", s.obs_snap_syn_spread != null ? `spread ${Number(s.obs_snap_syn_spread).toFixed(1)}°` : "", s.obs_snap_syn_vs_nws != null ? `vs NWS ${sgn(s.obs_snap_syn_vs_nws)}` : "", s.obs_snap_syn_count != null ? `${s.obs_snap_syn_count} stations` : ""]), "", "model"));
+      // Personal weather stations
+      if (s.obs_snap_wu_mean != null) cards.push(sigCard("Backyard stations", deg(s.obs_snap_wu_mean, 1), "mean", j([s.obs_snap_wu_vs_nws != null ? `vs NWS ${sgn(s.obs_snap_wu_vs_nws)}` : "", s.obs_snap_wu_count != null ? `${s.obs_snap_wu_count} stations` : ""]), "", "model"));
+      // NWS overnight jump
+      if (s.nws_overnight_jump != null || s.nws_d1_final != null) { const jmp = s.nws_overnight_jump, big = jmp != null && Math.abs(jmp) >= 2;
+        cards.push(sigCard("NWS overnight jump", jmp != null ? sgn(jmp) : "–", "", j([s.nws_d1_final != null ? `Yesterday's final ${deg(s.nws_d1_final)}` : "", nws != null ? `now ${deg(nws)}` : ""]), big ? "t-warn" : "", big ? "warn" : "model")); }
+      // HRRR vs NWS
+      const hrrr = s.mm_hrrr_max ?? (state.models?.m_hrrr ? state.models.m_hrrr[0] : null);
+      if (hrrr != null && nws != null) { const df = Number(hrrr) - Number(nws), tone = df <= -3 ? "t-bad" : df <= -1.5 ? "t-warn" : df >= 3 ? "t-warn" : "t-good";
+        cards.push(sigCard("HRRR vs NWS", sgn(df), "", j([`HRRR ${deg(hrrr)}`, `NWS ${deg(nws)}`, s.mm_nbm_max != null ? `NBM ${deg(s.mm_nbm_max)}` : ""]) + (df <= -2 ? "<br>HRRR sensing a cap or cold pool NWS is missing" : df >= 2 ? "<br>HRRR warmer — NWS may be under-forecasting" : ""), tone, tone === "t-bad" ? "miss" : tone === "t-warn" ? "warn" : "hit")); }
+      // Multi-model spread (from the same inputs the model uses)
+      const mv = Object.values(state.models || {}).map((v) => v[0]).filter((v) => v != null);
+      if (mv.length >= 3) { const lo = Math.min(...mv), hi = Math.max(...mv), mean = mv.reduce((a, b2) => a + b2, 0) / mv.length, wide = hi - lo >= 5;
+        cards.push(sigCard("Multi-model spread", `${(hi - lo).toFixed(1)}°`, "", j([`Mean ${deg(mean, 1)}`, `range ${deg(lo)}–${deg(hi)}`, `${mv.length} models`]) + (wide ? "<br>Models disagree — lower confidence" : ""), wide ? "t-warn" : "", wide ? "warn" : "model")); }
+      $("live").innerHTML = `<h3>Live data sources</h3><div class="cap">Real-time readings feeding today's prediction${state.snapAt ? ` · model snapshot ${esc(clock(state.snapAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>`;
+    }
+
+    /* 5 · atmospheric signals (the classic nine cards + consensus + community signals) */
     function renderAtm() {
-      const a = state.atm, kv = (l, v, s = "") => `<div><span>${l}</span><b>${v}</b>${s ? `<em>${s}</em>` : ""}</div>`;
+      const a = state.atm, s = state.snap || {};
       if (!a || !a.current) { $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Unavailable right now.</div>`; return; }
-      const cu = a.current, pk = a.peak_heating || {}, pr = a.precip_forecast || {}, mo = a.morning || {};
-      $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Now, and the forecast for this afternoon's peak-heating window</div><div class="kv">
-        ${kv("Cloud cover", cu.cloud_cover_now != null ? Math.round(cu.cloud_cover_now) + "%" : "—", pk.cloud_cover_pct != null ? `peak window ${Math.round(pk.cloud_cover_pct)}%` : "")}
-        ${kv("Sunshine", cu.solar_now_wm2 != null ? Math.round(cu.solar_now_wm2) + " W/m²" : "—", pk.solar_peak_wm2 != null ? `peak ${Math.round(pk.solar_peak_wm2)} W/m²` : "")}
-        ${kv("Wind", cu.wind_mph != null ? `${esc(cu.wind_dir_card || "")} ${Math.round(cu.wind_mph)} mph` : "—", cu.sea_breeze ? "sea breeze" : "no sea breeze")}
-        ${kv("Dew point", deg(cu.dewpoint_now), pk.dewpoint_mean != null ? `peak window ${deg(pk.dewpoint_mean)}` : "")}
-        ${kv("Air at 925 mb", deg(cu.temp_925hPa_now, 1), pk.temp_925hPa != null ? `peak window ${deg(pk.temp_925hPa, 1)}` : "")}
-        ${kv("Air at 850 mb", deg(cu.temp_850hPa_now, 1), pk.warm_advection ? `${esc(pk.warm_advection)} advection` : "")}
-        ${kv("Mixing height", pk.bl_height_max_m != null ? Math.round(pk.bl_height_max_m).toLocaleString() + " m" : "—", esc(pk.bl_category || ""))}
-        ${kv("Rain rest of day", pr.max_prob_rest_pct != null ? `${Math.round(pr.max_prob_rest_pct)}% chance` : "—")}
-        ${kv("6 AM temperature", deg(mo.temp_6am, 1))}</div>`;
+      const cu = a.current, pk = a.peak_heating || {}, pf = a.precip_forecast || {}, c = CITIES[city], f = (v, d = 0) => v != null ? Number(v).toFixed(d) : "–";
+      let warm = 0, cool = 0; const cards = [];
+      // Mixing layer
+      const bl = pk.bl_category, blTone = bl === "very-shallow" ? "t-bad" : bl === "shallow" ? "t-warn" : bl === "deep" ? "t-cold" : "t-good";
+      cards.push(sigCard("Mixing layer", f(pk.bl_height_max_m), "m peak", bl === "very-shallow" ? "Very shallow — strong cap" : bl === "shallow" ? "Shallow — moderate cap" : bl === "deep" ? "Deep — strong mixing" : "Moderate depth", blTone));
+      if (bl === "deep") warm++; else if (bl === "very-shallow" || bl === "shallow") cool++;
+      // Cloud cover
+      const cl = pk.cloud_cover_pct, clNow = cu.cloud_cover_now;
+      cards.push(sigCard("Cloud cover", f(cl), "%", cl == null ? "" : (cl < 20 ? "Mostly clear" : cl < 50 ? "Partly cloudy" : "Mostly cloudy") + " (forecast peak)" + (clNow != null ? ` · now ${Math.round(clNow)}%` : "") + (s.obs_snap_stratus_clearing && s.obs_snap_morning_cloud != null ? ` · was ${s.obs_snap_morning_cloud}% at open` : ""), cl == null ? "" : cl < 20 ? "t-good" : cl < 50 ? "t-warn" : "t-bad"));
+      if (cl != null) { if (cl < 20) warm++; else if (cl >= 50) cool++; }
+      // Solar
+      const so = pk.solar_peak_wm2, soNow = cu.solar_now_wm2;
+      cards.push(sigCard("Solar peak", f(so), "W/m²", so == null ? "" : (so > 700 ? "Strong heating" : so > 400 ? "Moderate" : "Weak — suppressed") + (soNow != null ? ` · now ${Math.round(soNow)} W/m²` : ""), so == null ? "" : so > 700 ? "t-good" : so > 400 ? "t-warn" : "t-bad"));
+      if (so != null) { if (so > 700) warm++; else if (so < 400) cool++; }
+      // Plume monitor
+      const plume = soNow != null && clNow != null && soNow >= 50 && soNow < 400 && clNow > 60;
+      cards.push(sigCard("Plume monitor", plume ? "Alert" : "Clear", "", plume ? `Possible cirrostratus — solar ${Math.round(soNow)} W/m² under ${Math.round(clNow)}% cloud` : soNow != null && clNow != null ? `Solar ${Math.round(soNow)} W/m² · cloud ${Math.round(clNow)}%` : "Clear skies", plume ? "t-bad" : "t-good"));
+      // 850 mb / 925 mb
+      const t850 = cu.temp_850hPa_now ?? pk.temp_850hPa, c850 = t850 == null ? "" : t850 > 50 ? "warm" : t850 < 40 ? "cold" : "";
+      cards.push(sigCard("850 mb temp", f(t850, 1), "°F", (c850 === "warm" ? "Warm advection aloft" : c850 === "cold" ? "Cold advection aloft" : "Neutral advection") + (cu.temp_850hPa_now != null ? " (live)" : " (forecast peak)"), c850 === "warm" ? "t-bad" : c850 === "cold" ? "t-cold" : ""));
+      if (pk.warm_advection === "warm") warm++; else if (pk.warm_advection === "cold") cool++;
+      const t925 = cu.temp_925hPa_now ?? pk.temp_925hPa, c925 = t925 == null ? "" : t925 > 55 ? "warm" : t925 < 45 ? "cold" : "";
+      cards.push(sigCard("925 mb temp", f(t925, 1), "°F", (c925 === "warm" ? "Warm near-surface air" : c925 === "cold" ? "Cold near-surface air" : "Neutral near-surface air") + (cu.temp_925hPa_now != null ? " (live)" : " (forecast peak)"), c925 === "warm" ? "t-bad" : c925 === "cold" ? "t-cold" : ""));
+      // Wind
+      const dir = (cu.wind_dir_card_now || cu.wind_dir_card || "").toUpperCase(), mph = cu.wind_mph_now ?? cu.wind_mph;
+      const grad = s.obs_snap_jfk != null && s.obs_snap_lga != null ? Number(s.obs_snap_lga) - Number(s.obs_snap_jfk) : null, sea = cu.sea_breeze === true || (grad != null && grad >= 3);
+      cards.push(sigCard("Surface wind", f(mph), "mph", sea ? (city === "lax" ? "Marine layer — onshore flow" : "Sea breeze") : dir ? `${esc(dir)} flow` : "", sea ? "t-warn" : ""));
+      if (sea || ["N", "NW", "NNW", "WNW", "W"].includes(dir)) cool++;
+      // Dew point
+      const dew = cu.dewpoint_now, spr = cu.temp != null && dew != null ? cu.temp - dew : null;
+      cards.push(sigCard("Dew point", f(dew, 1), "°F", dew == null ? "" : spr == null ? "" : spr < 10 ? "Moist — caps heating" : spr > 25 ? "Very dry — accelerates heating" : `Spread ${spr.toFixed(0)}°F`, spr == null ? "" : spr < 10 ? "t-cold" : spr > 25 ? "t-warn" : ""));
+      // Precipitation
+      const pn = cu.precip_now_in, rem = pf.remaining_today_in, pm = pf.max_prob_rest_pct;
+      cards.push(pn != null && pn > 0.01 ? sigCard("Precipitation", pn.toFixed(2), "in now", "Raining now", "t-cold")
+        : rem != null && rem > 0.05 ? sigCard("Precipitation", rem.toFixed(2), "in ahead", [pm != null ? `${pm}% max` : "", pf.first_hour_ahead != null ? `rain ~${pf.first_hour_ahead}:00` : ""].filter(Boolean).join(" · ") || "Rain expected", rem > 0.25 ? "t-warn" : "")
+        : pm != null && pm >= 30 ? sigCard("Precipitation", `${pm}%`, "chance", "Rain possible") : sigCard("Precipitation", "0.00", "in", "Dry"));
+      // Nowcast lines + consensus
+      let now = "";
+      if (s.obs_snap_stratus_clearing) { warm++; now += `<div class="nowcast">Stratus clearing — morning cloud dissolving (late warmth risk)</div>`; }
+      if (s.obs_snap_warming_accel) { warm++; now += `<div class="nowcast">Inland warming accelerating${s.obs_snap_inland_warming_rate != null ? ` (+${s.obs_snap_inland_warming_rate}°/cycle)` : ""} — warm air arriving</div>`; }
+      const tot = warm + cool;
+      const cons = tot < 3 ? "" : warm >= tot * 0.75 ? `<div class="consensus t-good">Signals aligned warm (${warm} of ${tot} indicators)</div>` : cool >= tot * 0.75 ? `<div class="consensus t-cold">Signals aligned cool (${cool} of ${tot} indicators)</div>` : `<div class="consensus muted">Mixed signals (${warm} warm · ${cool} cool)</div>`;
+      // Community signals (written by the backend into the snapshot)
+      const lvl = s.live_blow_past_level || "NONE", peak = s.live_blow_past_peak || "NONE", rank = { HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
+      const pill = (label, on, bad = false, tip = "") => `<span class="pill${on ? " on" : ""}${on && bad ? " bad" : ""}" title="${esc(tip)}">${label}</span>`;
+      const has = s.live_blow_past_level !== undefined || s.live_blow_past_peak !== undefined || s.live_hrrr_cloud_bias_risk || s.live_nw_convection_risk || s.live_solar_window_threat;
+      const community = has ? `<div class="subhead">Community signals <small>— experimental, logged for calibration</small></div><div class="pills">
+        ${pill(`Blow-past: ${lvl}${rank[peak] > rank[lvl] ? ` (peaked ${peak})` : ""}`, lvl !== "NONE", lvl === "HIGH", "Risk the high exceeds the predicted bucket")}
+        ${pill("HRRR warm bias", s.live_hrrr_cloud_bias_risk === true, false, "HRRR forecast clear but observed cloudy — HRRR probably 1–3°F warm")}
+        ${pill(`Upstream convection${s.live_nw_convection_risk ? ` (+${s.live_nw_convection_pts ?? ""})` : ""}`, s.live_nw_convection_risk === true, false, s.live_nw_convection_reason || "")}
+        ${pill("Solar window before rain", s.live_solar_window_threat === true, false, s.live_solar_window_reason || "")}</div>` : "";
+      $("atm").innerHTML = `<h3>Atmospheric signals</h3><div class="cap">Peak-heating window forecast with live readings${a.fetchedAt ? ` · as of ${esc(clock(a.fetchedAt, c.tz))} ${c.tzAbbr}` : ""}</div><div class="sigs">${cards.join("")}</div>${cons}${now}${community}`;
     }
 
     /* 6 · Kalshi */
@@ -641,7 +738,7 @@
       $("banner").innerHTML = banner;
       renderReadings();
       renderCard($("card-today"), "Today", state.today); renderCard($("card-tomorrow"), "Tomorrow", state.tomorrow);
-      renderFlip(); renderSources(); renderStations(); renderAtm();
+      renderFlip(); renderLive(); renderSources(); renderStations(); renderAtm();
       renderKalshi($("kalshi-today"), "today", state.today); renderKalshi($("kalshi-tomorrow"), "tomorrow", state.tomorrow);
       renderBoard(); renderChart(); renderRecent(); renderHow();
       $("foot-gen").textContent = state.board?.generated ? `Track record through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";

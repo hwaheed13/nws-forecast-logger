@@ -55,6 +55,7 @@ export default async function handler(req, res) {
     `&current=${CURRENT_VARS}` +
     `&temperature_unit=fahrenheit` +
     `&wind_speed_unit=mph` +
+    `&precipitation_unit=inch` +
     `&timezone=${encodeURIComponent(tz)}` +
     `&forecast_days=2`;
 
