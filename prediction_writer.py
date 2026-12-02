@@ -9045,6 +9045,11 @@ def write_today_for_tomorrow(tomorrow_iso: Optional[str] = None) -> None:
         (existing is _LOCK_NOT_FOUND
          or (isinstance(existing, dict) and not existing_has_canonical_d1))
         and ml is not None and bool(tomorrow_market_probs)
+        # ...and the market must actually be TRADING. Kalshi lists tomorrow's
+        # buckets hours before it opens them, every price 0. Locking the first
+        # call then (≈8am, ~31h lead) graded the model on a call made before
+        # anyone could bet it, and stored an all-zero price snapshot.
+        and any((v or 0) > 0 for v in tomorrow_market_probs.values())
     )
 
     ts = now_nyc().isoformat()

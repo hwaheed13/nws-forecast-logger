@@ -62,6 +62,9 @@
     .seg { display: inline-flex; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
     .seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
     .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+    .seg select { border: 0; background: transparent; padding: 6px 10px; border-radius: 999px; font-weight: 600; font-size: 13px; color: var(--ink-2); }
+    .src-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+    .up { color: var(--miss); } .down { color: var(--cold); }
     .ghost { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
     .ghost:hover { border-color: var(--line-2); color: var(--ink); }
 
@@ -264,6 +267,7 @@
 
     <nav class="tabs" role="tablist" aria-label="Dashboard sections">
       <button type="button" role="tab" data-tab="today" id="tab-today">Today</button>
+      <button type="button" role="tab" data-tab="changes" id="tab-changes">Forecast changes</button>
       <button type="button" role="tab" data-tab="why" id="tab-why">Why<span class="tdot" id="why-dot" hidden></span></button>
       <button type="button" role="tab" data-tab="market" id="tab-market">Market</button>
       <button type="button" role="tab" data-tab="record" id="tab-record">Track record</button>
@@ -279,6 +283,21 @@
           <article class="card" id="card-tomorrow" aria-live="polite"></article>
         </div>
         <button type="button" class="readlink" id="read-link" data-goto="why"></button>
+        <button type="button" class="readlink" id="rev-link" data-goto="changes" style="margin-top:12px"></button>
+      </div>
+
+      <!-- CHANGES: every revision of every forecast -->
+      <div class="pane" data-pane="changes" role="tabpanel" aria-labelledby="tab-changes" hidden>
+        <div class="sec-head">
+          <div><h2>How the forecast changed</h2><p>Weather sites overwrite their forecast every time it changes. We keep every version — NWS, AccuWeather and the model — so you can see who moved, when, and who ended up right.</p></div>
+          <div class="seg" role="group" aria-label="Day">
+            <button type="button" data-rev="today">Today</button>
+            <button type="button" data-rev="tomorrow">Tomorrow</button>
+            <select id="rev-date" class="ghost" aria-label="Pick an earlier day"></select>
+          </div>
+        </div>
+        <div class="panel chartbox"><div class="readout" id="rev-summary"></div><div id="rev-chart"></div></div>
+        <div class="tablewrap framed" style="margin-top:20px"><table id="rev-table" style="min-width:560px"><thead></thead><tbody></tbody></table></div>
       </div>
 
       <!-- WHY: the diagnostics -->
@@ -424,6 +443,8 @@
       const j = await soft(getJSON(`/api/kalshi-live?date=${dateISO}&series=${CITIES[city].series}`));
       if (!j || !Array.isArray(j.ranges)) return null;
       const out = j.ranges.filter((r) => r.min != null || r.max != null).map((r) => ({ lo: r.min, hi: r.max, price: Number(r.prob) }));
+      // Buckets are listed hours before trading opens, every price 0: show them as unpriced, not "0¢".
+      if (out.length && out.every((b) => !b.price)) out.forEach((b) => { b.price = null; b.unopened = true; });
       return out.length ? sortBuckets(out) : null;
     }
     function snapshotMarket(row) {
@@ -510,7 +531,7 @@
         if (top < 0 || (has && p[top] === 0)) top = has ? p.indexOf(Math.max(...p)) : buckets.findIndex((b) => inBucket(b, roundHalfUp(point)));
         const order = p.map((x, i) => [x, i]).filter(([, i]) => i !== top).sort((a, b) => b[0] - a[0]);
         const runner = order.length && order[0][0] >= 0.05 ? order[0] : null;
-        const max = Math.max(...p, ...buckets.map((b) => b.price || 0), 0.01), n20 = Math.round(p[top] * 20);
+        const max = 1, n20 = Math.round(p[top] * 20);
         body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}</div>
           <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%)` : ""}</div>
           <div class="dist" role="table" aria-label="Model probability and market price by bucket">
@@ -521,7 +542,7 @@
                 <span class="num">${has ? Math.round(p[i] * 100) + "%" : "—"}</span><span class="num mkt">${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}</span>
                 <span class="edge ${edge > 2 ? "pos" : edge < -2 ? "neg" : ""}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge}</span></div>`; }).join("")}
           </div>
-          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − price, before fees. A gap is a hypothesis, not a sure thing.</span></div>`;
+          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].unopened ? " (market not open yet)" : buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − price, before fees. A gap is a hypothesis, not a sure thing.</span></div>`;
         if (settled) {
           const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
           const graded = firstB || buckets[top], hit = bucketKey(graded) === bucketKey(settled);
@@ -704,16 +725,16 @@
       const c = CITIES[city], v = dayView(dateISO), mk = (v && v.market) || state.market[dateISO];
       if (!mk) { el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">Market not listed yet.</div>`; return; }
       const p = v ? alignProbs(v.latest.ml_bucket_probs, mk) : mk.map(() => 0), has = p.some((x) => x > 0);
-      const lead = mk.indexOf([...mk].sort((a, b) => (b.price || 0) - (a.price || 0))[0]), pick = has ? p.indexOf(Math.max(...p)) : -1;
+      const lead = mk[0].unopened ? -1 : mk.indexOf([...mk].sort((a, b) => (b.price || 0) - (a.price || 0))[0]), pick = has ? p.indexOf(Math.max(...p)) : -1;
       const fee = (x) => Math.ceil(7 * x * (1 - x)) / 100;        // Kalshi's fee per $1 contract, rounded up to the cent
-      const done = !mk[0].stale && mk.some((b) => b.price >= 0.97);  // decided: prices are 1¢/99¢, an "edge" is meaningless
+      const done = !mk[0].stale && !mk[0].unopened && mk.some((b) => b.price >= 0.97);  // decided: prices are 1¢/99¢, an "edge" is meaningless
       const rows = mk.map((b, i) => { const pr = b.price, net = !done && has && pr != null && pr > 0 && pr < 1 ? Math.round((p[i] - pr - fee(pr)) * 100) : null;
         return `<tr><td${i === pick ? ' class="win"' : ""}>${esc(bucketShort(b))}${i === pick ? " · model" : ""}${i === lead ? ' <span class="muted">· leader</span>' : ""}</td>
           <td>${pr != null ? Math.round(pr * 100) + "¢" : "—"}</td><td>${has ? pct(p[i]) : "—"}</td>
           <td class="edge ${net > 2 ? "pos" : net < -2 ? "neg" : ""}">${net == null ? "—" : (net > 0 ? "+" : "") + net}</td>
           <td class="payout">${pr != null && pr > 0.01 && pr < 0.99 ? "$" + (1 / pr).toFixed(2) : "—"}</td></tr>`; }).join("");
-      const verdict = done ? `Decided: the market has settled on <b>${esc(bucketShort(mk[lead]))}</b>. The model's final call was ${has ? `<b>${esc(bucketShort(mk[pick]))}</b>` : "not available"}.` : !has ? "No model call for this day yet." : pick === lead ? `Model and market agree on <b>${esc(bucketShort(mk[pick]))}</b>.` : `Model favours <b>${esc(bucketShort(mk[pick]))}</b>; the market favours <b>${esc(bucketShort(mk[lead]))}</b>.`;
-      el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">${esc(prettyDate(dateISO))} · ${mk[0].stale ? "prices at time of call" : "live prices"} · <a href="${c.kalshi}" target="_blank" rel="noopener">open market ↗</a></div>
+      const verdict = mk[0].unopened ? (has ? `Trading has not opened. The model favours <b>${esc(bucketShort(mk[pick]))}</b>.` : "Trading has not opened.") : done ? `Decided: the market has settled on <b>${esc(bucketShort(mk[lead]))}</b>. The model's final call was ${has ? `<b>${esc(bucketShort(mk[pick]))}</b>` : "not available"}.` : !has ? "No model call for this day yet." : pick === lead ? `Model and market agree on <b>${esc(bucketShort(mk[pick]))}</b>.` : `Model favours <b>${esc(bucketShort(mk[pick]))}</b>; the market favours <b>${esc(bucketShort(mk[lead]))}</b>.`;
+      el.innerHTML = `<h3>Kalshi · ${title}</h3><div class="cap">${esc(prettyDate(dateISO))} · ${mk[0].unopened ? "market not open yet" : mk[0].stale ? "prices at time of call" : "live prices"} · <a href="${c.kalshi}" target="_blank" rel="noopener">open market ↗</a></div>
         <div class="tablewrap"><table><thead><tr><th>Bucket</th><th>Price</th><th>Model</th><th>Edge after fee</th><th>$1 pays</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="verdict">${verdict}</div>`;
     }
@@ -725,7 +746,9 @@
       else {
         const w = sbd.windows[win] || {}, bt = w.v17_backtest;
         const rows = [["ours", "Our model", "first call, as served", w.production_ml], ["", "AccuWeather", "day-before forecast", w.accuweather_day_before], ["", "NWS", "day-before forecast", w.nws_day_before]];
-        if (bt && bt.n) rows.push(["next", "New model (v17)", `backtest on ${bt.n} of these days`, bt]);
+const fin = w.production_ml_final;
+        if (fin && fin.n) rows.splice(1, 0, ["", "Our model, final call", "end-of-day update · not a skill measure", fin]);
+                if (bt && bt.n) rows.push(["next", "New model (v17)", `backtest on ${bt.n} of these days`, bt]);
         const maxHit = Math.max(0.01, ...rows.map((r) => r[3]?.bucket_hit || 0)), maxMae = Math.max(0.01, ...rows.map((r) => r[3]?.mae || 0));
         const line = (cls, name, sub, val, frac) => `<div class="contender ${cls}"><div class="name">${name}<small>${sub}</small></div><div class="track"><span class="bar" style="width:${(frac * 100).toFixed(1)}%"></span></div><div class="val">${val}</div></div>`;
         const ours = w.production_ml || {}, best = Math.max(w.accuweather_day_before?.bucket_hit || 0, w.nws_day_before?.bucket_hit || 0);
@@ -816,7 +839,85 @@
       $("why-dot").hidden = !watch; $("why-dot").className = `tdot${risky ? " bad" : ""}`;
     }
 
-    const TABS = ["today", "why", "market", "record", "history"];
+    /* ---------- Forecast changes: every logged revision for one target day ---------- */
+    let revKey = "today", revCache = {};
+    const tzOff = (ms, tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute) - ms; };
+    // Log timestamps are wall-clock strings in a known zone → real instant.
+    const parseWall = (str, tz) => { const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(str || ""); if (!m) return null; const w = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]); return w - tzOff(w - tzOff(w, tz), tz); };
+    function parseCSV(text) {
+      const rows = []; let row = [], cur = "", q = false;
+      for (let i = 0; i < text.length; i++) { const ch = text[i];
+        if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+        else if (ch === '"') q = true; else if (ch === ",") { row.push(cur); cur = ""; }
+        else if (ch === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; } else if (ch !== "\r") cur += ch; }
+      if (cur || row.length) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+    async function repoText(name) {
+      if (LOCAL) { const r = await soft(fetch(`/_repo/${name}`, { cache: "no-store" })); if (r && r.ok) return r.text(); }
+      const r = await soft(fetch(`${RAW}/${name}`, { cache: "no-store" })); return r && r.ok ? r.text() : "";
+    }
+    async function loadLogs() {
+      if (revCache[city]) return revCache[city];
+      const c = CITIES[city], [nws, accu] = await Promise.all([repoText(`${c.prefix}nws_forecast_log.csv`), repoText(`${c.prefix}accuweather_log.csv`)]);
+      // NWS log is stamped in the city's zone; the AccuWeather logger always stamps Eastern.
+      const pick = (text, tz) => { const out = { fc: {}, actual: {} };
+        for (const r of parseCSV(text).slice(1)) { if (r.length < 5) continue;
+          if (r[2] === "actual") { if (r[7]) out.actual[r[6] || r[1]] = Number(r[7]); continue; }
+          const t = parseWall(r[0].trim(), tz), v = Number(r[4]); if (t == null || !r[4] || !Number.isFinite(v)) continue;
+          (out.fc[r[1].slice(0, 10)] ||= []).push({ t, v }); }
+        return out; };
+      return (revCache[city] = { nws: pick(nws, c.tz), accu: pick(accu, "America/New_York") });
+    }
+    const revTarget = () => revKey === "today" ? state.today : revKey === "tomorrow" ? state.tomorrow : revKey;
+    async function renderChanges() {
+      const c = CITIES[city], date = revTarget(); if (!date) return;
+      document.querySelectorAll("[data-rev]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.rev === revKey)));
+      const sel = $("rev-date");
+      if (sel.dataset.city !== city + state.today) { sel.dataset.city = city + state.today;
+        sel.innerHTML = `<option value="">Earlier day…</option>` + Array.from({ length: 60 }, (_, i) => addDays(state.today, -(i + 1))).map((d) => `<option value="${d}">${esc(prettyDate(d))}</option>`).join(""); }
+      sel.value = /^\d/.test(revKey) ? revKey : "";
+      const [logs, mlq] = await Promise.all([loadLogs(), sb.from("prediction_logs").select("timestamp,ml_f,ml_version").eq("city", city).eq("target_date", date).not("ml_f", "is", null).order("timestamp", { ascending: true }).limit(400)]);
+      if (date !== revTarget()) return;                       // user moved on while loading
+      const clean = (a) => a.sort((x, y) => x.t - y.t);
+      const series = [
+        ["NWS", "var(--ink-3)", clean([...(logs.nws.fc[date] || [])])],
+        ["AccuWeather", "var(--market)", clean([...(logs.accu.fc[date] || [])])],
+        ["Model", "var(--model)", clean((mlq.data || []).map((r) => ({ t: Date.parse(r.timestamp), v: Number(r.ml_f) })))],
+      ];
+      const actual = logs.nws.actual[date] ?? null;
+      const dayEnd = parseWall(`${addDays(date, 1)} 00:00`, c.tz), all = series.flatMap((s2) => s2[2]);
+      const box = $("rev-chart"), fmtT = (t) => new Date(t).toLocaleString("en-US", { timeZone: c.tz, weekday: "short", hour: "numeric", minute: "2-digit" });
+      // change events: first value, then every time a source's number moved
+      const events = [], stats = [];
+      for (const [name, col, pts] of series) { let prev = null, n = 0;
+        for (const p of pts) { if (prev == null) events.push({ t: p.t, name, col, from: null, to: p.v }); else if (Math.abs(p.v - prev) >= (name === "Model" ? 0.5 : 0.01)) { events.push({ t: p.t, name, col, from: prev, to: p.v }); n++; } else continue; prev = p.v; }
+        if (pts.length) { const vs = pts.map((p) => p.v); stats.push(`<span><i class="key-line" style="background:${col}"></i>${name}: <b>${n}</b> change${n === 1 ? "" : "s"}, ${deg(Math.min(...vs), name === "Model" ? 1 : 0)}–${deg(Math.max(...vs), name === "Model" ? 1 : 0)}</span>`); } }
+      $("rev-summary").innerHTML = `<b>${esc(prettyDate(date, { weekday: "long", month: "long", day: "numeric" }))}</b>` + (stats.join("") || `<span>No forecasts logged for this day.</span>`) + (actual != null ? `<span>Official high <b>${deg(actual)}</b></span>` : "");
+      if (all.length < 2) { box.innerHTML = `<div class="cap">Not enough logged forecasts to draw this day yet.</div>`; }
+      else {
+        const W = 1000, H = 300, L = 36, R = 12, T = 12, B = 26, t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(Math.min(Date.now(), dayEnd), ...all.map((p) => p.t));
+        const vals = all.map((p) => p.v).concat(actual != null ? [actual] : []), lo = Math.floor(Math.min(...vals) - 1.5), hi = Math.ceil(Math.max(...vals) + 1.5);
+        const x = (t) => L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+        const step = (pts) => pts.length ? pts.map((p, i) => i ? `H${x(p.t).toFixed(1)}V${y(p.v).toFixed(1)}` : `M${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("") + `H${x(t1).toFixed(1)}` : "";
+        const gstep = (hi - lo) > 16 ? 4 : 2, grid = [];
+        for (let v = Math.ceil(lo / gstep) * gstep; v <= hi; v += gstep) grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}°</text>`);
+        const ticks = []; const dayMs = 86400000, startDay = parseWall(`${isoIn(c.tz, new Date(t0))} 00:00`, c.tz);
+        for (let d = startDay; d <= t1 + dayMs; d += dayMs / 2) if (d >= t0 && d <= t1) ticks.push(`<line x1="${x(d)}" x2="${x(d)}" y1="${T}" y2="${H - B}"/><text x="${x(d)}" y="${H - 6}" text-anchor="middle">${new Date(d).toLocaleString("en-US", { timeZone: c.tz, weekday: "short", hour: "numeric" })}</text>`);
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Every revision of the forecast for this day"><g class="axis">${grid.join("")}${ticks.join("")}</g>
+          ${actual != null ? `<line x1="${L}" x2="${W - R}" y1="${y(actual)}" y2="${y(actual)}" stroke="var(--ink)" stroke-width="1.6" stroke-dasharray="6 4"/><text x="${W - R}" y="${y(actual) - 6}" text-anchor="end" style="font:600 11px var(--ui);fill:var(--ink)">Official high ${Math.round(actual)}°</text>` : ""}
+          ${series.map(([, col, pts], i) => `<path d="${step(pts)}" fill="none" stroke="${col}" stroke-width="${i === 2 ? 2.4 : 1.8}" stroke-linejoin="round"/>` + pts.map((p) => `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${i === 2 ? 2.2 : 3}" fill="${col}"/>`).join("")).join("")}</svg>`;
+      }
+      const tb = $("rev-table");
+      tb.tHead.innerHTML = `<tr><th>When (${c.tzAbbr})</th><th style="text-align:left">Source</th><th>Change</th><th>New forecast</th><th>Off by</th></tr>`;
+      tb.tBodies[0].innerHTML = events.sort((a, b2) => b2.t - a.t).slice(0, 120).map((e) => { const d1 = e.name === "Model" ? 1 : 0, dl = e.from == null ? null : e.to - e.from;
+        return `<tr><td>${esc(fmtT(e.t))}</td><td style="text-align:left"><i class="src-dot" style="background:${e.col}"></i>${e.name}</td>
+          <td class="${dl == null ? "muted" : dl > 0 ? "up" : "down"}">${dl == null ? "first forecast" : `${dl > 0 ? "▲ +" : "▼ −"}${Math.abs(dl).toFixed(d1)}°`}</td><td><b>${deg(e.to, d1)}</b></td>
+          <td class="muted">${actual == null ? "—" : `${e.to - actual > 0 ? "+" : ""}${(e.to - actual).toFixed(d1)}°`}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Nothing logged for this day.</td></tr>`;
+      if (date === state.today) { const n = events.filter((e) => e.from != null).length; $("rev-link").innerHTML = `<b>Today's forecast has been revised ${n} time${n === 1 ? "" : "s"}.</b> NWS, AccuWeather and the model, every version kept.<span>See the changes →</span>`; }
+    }
+
+    const TABS = ["today", "changes", "why", "market", "record", "history"];
     function setTab(name, push = true) {
       if (!TABS.includes(name)) name = "today";
       document.querySelectorAll(".pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
@@ -843,13 +944,17 @@
       renderFlip(); renderLive(); renderSources(); renderStations(); renderAtm(); renderRead();
       renderKalshi($("kalshi-today"), "today", state.today); renderKalshi($("kalshi-tomorrow"), "tomorrow", state.tomorrow);
       renderBoard(); renderChart(); renderRecent(); renderHow();
+      $("rev-link").innerHTML = `<b>Every version of the forecast is kept.</b> See how NWS, AccuWeather and the model changed.<span>See the changes →</span>`;
+      renderChanges().catch(console.error);
       $("foot-gen").textContent = state.board?.generated ? `Track record through ${prettyDate(state.board.generated, { month: "short", day: "numeric", year: "numeric" })}` : "";
     }
 
     /* chrome */
-    document.querySelectorAll("[data-city]").forEach((b) => b.addEventListener("click", () => { city = b.dataset.city; localStorage.setItem("selectedCity", city); for (const k in nudge) delete nudge[k]; load().catch(console.error); }));
+    document.querySelectorAll("[data-city]").forEach((b) => b.addEventListener("click", () => { city = b.dataset.city; localStorage.setItem("selectedCity", city); for (const k in nudge) delete nudge[k]; revKey = "today"; load().catch(console.error); }));
     document.querySelectorAll("[data-win]").forEach((b) => b.addEventListener("click", () => { win = b.dataset.win; render(); }));
     document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+    document.querySelectorAll("[data-rev]").forEach((b) => b.addEventListener("click", () => { revKey = b.dataset.rev; renderChanges().catch(console.error); }));
+    $("rev-date").addEventListener("change", (e) => { if (e.target.value) { revKey = e.target.value; renderChanges().catch(console.error); } });
     document.querySelector(".tabs").addEventListener("keydown", (e) => {
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       const cur = TABS.indexOf(document.querySelector('[data-tab][aria-selected="true"]').dataset.tab);

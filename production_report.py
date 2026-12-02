@@ -154,6 +154,12 @@ def build_scoreboard(city: str, windows=(30, 90, None)) -> dict:
         except (KeyError, ValueError, TypeError):
             pass
     bt = load_backtest(prefix)
+    ml_final = {}
+    for d, row in ledger.items():
+        try:
+            ml_final[d] = float(row["ml_latest"])
+        except (KeyError, ValueError, TypeError):
+            pass
 
     today = datetime.now()
     out = {"city": city, "label": cfg["label"], "generated": today.strftime("%Y-%m-%d"),
@@ -165,6 +171,10 @@ def build_scoreboard(city: str, windows=(30, 90, None)) -> dict:
         out["windows"][key] = {
             "n_common_days": len(common),
             "production_ml": contender_stats(common, ml, actuals, ledger),
+            # Final same-day call: converges on the thermometer, so it is NOT
+            # the skill measure — shown only so users can see both.
+            "production_ml_final": contender_stats([d for d in common if d in ml_final],
+                                                   ml_final, actuals, ledger),
             "nws_day_before": contender_stats(common, nws_db, actuals, ledger),
             "accuweather_day_before": contender_stats(common, accu_db, actuals, ledger),
             # v17 is a walk-forward BACKTEST until it has its own ledger days.
