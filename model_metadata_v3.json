@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-03T05:11:08.460181",
+  "trained_on": "2026-12-03T05:25:06.204812",
   "version": "v3_unified_regression",
   "num_days": 1796,
   "num_forecast_days": 501,
@@ -9,44 +9,60 @@
     "end": "2026-12-02"
   },
   "performance": {
-    "cv_mae": 1.1,
-    "cv_bucket_accuracy_1f": 0.2663,
-    "residual_std": 1.61,
+    "cv_mae": 1.12,
+    "cv_bucket_accuracy_1f": 0.2473,
+    "residual_std": 1.59,
     "per_fold_mae": [
       1.08,
       1.07,
       0.87,
-      1.07,
-      1.4
+      1.11,
+      1.45
     ],
     "per_fold_bucket_acc": [
-      0.3119,
-      0.2207
+      0.2772,
+      0.2174
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.4425
+      "importance": 0.4729
     },
     {
       "name": "mm_mean",
-      "importance": 0.276
+      "importance": 0.2911
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0427
+      "importance": 0.0306
     },
     {
-      "name": "accu_post_9am_delta",
+      "name": "accu_last",
+      "importance": 0.0004
+    },
+    {
+      "name": "atm_dewpoint_mean",
       "importance": 0.0003
+    },
+    {
+      "name": "atm_925mb_temp_max",
+      "importance": 0.0002
     },
     {
       "name": "day_of_year_sin",
       "importance": 0.0002
     },
     {
-      "name": "atm_925mb_temp_max",
+      "name": "accu_post_9am_delta",
+      "importance": 0.0002
+    },
+    {
+      "name": "mm_gem_max",
+      "importance": 0.0002
+    },
+    {
+      "name": "mm_icon_max",
       "importance": 0.0002
     },
     {
@@ -54,15 +70,11 @@
       "importance": 0.0002
     },
     {
-      "name": "atm_dewpoint_mean",
-      "importance": 0.0002
+      "name": "mm_nbm_max",
+      "importance": 0.0001
     },
     {
       "name": "mm_gem_hrdps_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "mm_nbm_max",
       "importance": 0.0001
     },
     {
@@ -70,19 +82,7 @@
       "importance": 0.0001
     },
     {
-      "name": "atm_vs_forecast_diff",
-      "importance": 0.0001
-    },
-    {
-      "name": "mm_gem_max",
-      "importance": 0.0001
-    },
-    {
-      "name": "mm_icon_max",
-      "importance": 0.0001
-    },
-    {
-      "name": "accu_last",
+      "name": "prev_day_high",
       "importance": 0.0001
     }
   ],
