@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-03T04:30:23.159306",
+  "trained_on": "2026-12-03T05:01:07.760983",
   "version": "v3_unified_regression",
   "num_days": 1796,
   "num_forecast_days": 501,
@@ -10,35 +10,39 @@
   },
   "performance": {
     "cv_mae": 1.13,
-    "cv_bucket_accuracy_1f": 0.2704,
-    "residual_std": 2.33,
+    "cv_bucket_accuracy_1f": 0.2572,
+    "residual_std": 1.63,
     "per_fold_mae": [
       1.08,
       1.08,
       0.86,
-      1.07,
-      1.55
+      1.11,
+      1.51
     ],
     "per_fold_bucket_acc": [
-      0.3267,
-      0.214
+      0.297,
+      0.2174
     ]
   },
   "top_features": [
     {
-      "name": "mm_mean",
-      "importance": 0.6186
+      "name": "atm_predicted_high",
+      "importance": 0.4874
     },
     {
-      "name": "atm_predicted_high",
-      "importance": 0.153
+      "name": "mm_mean",
+      "importance": 0.2773
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0537
+      "importance": 0.0313
     },
     {
-      "name": "atm_925mb_temp_max",
+      "name": "accu_last",
+      "importance": 0.0005
+    },
+    {
+      "name": "atm_dewpoint_mean",
       "importance": 0.0003
     },
     {
@@ -47,18 +51,14 @@
     },
     {
       "name": "day_of_year_sin",
+      "importance": 0.0003
+    },
+    {
+      "name": "atm_925mb_temp_max",
       "importance": 0.0002
     },
     {
-      "name": "atm_dewpoint_mean",
-      "importance": 0.0002
-    },
-    {
-      "name": "mm_gem_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "atm_wind_dir_sin",
+      "name": "mm_nbm_max",
       "importance": 0.0002
     },
     {
@@ -66,23 +66,23 @@
       "importance": 0.0002
     },
     {
+      "name": "atm_wind_dir_sin",
+      "importance": 0.0002
+    },
+    {
       "name": "atm_wind_dir_cos",
       "importance": 0.0001
     },
     {
-      "name": "accu_last",
+      "name": "mm_gem_max",
       "importance": 0.0001
     },
     {
-      "name": "mm_nbm_max",
+      "name": "prev_day_high",
       "importance": 0.0001
     },
     {
-      "name": "atm_pressure_mean",
-      "importance": 0.0001
-    },
-    {
-      "name": "atm_vs_forecast_diff",
+      "name": "atm_humidity_min",
       "importance": 0.0001
     }
   ],
