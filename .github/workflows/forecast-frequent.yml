@@ -300,12 +300,19 @@ jobs:
         run: python engine.py --publish
         continue-on-error: true
 
+      # Rebuild the track record every cycle so a settled day appears as soon
+      # as its official high is logged, not after the next nightly job.
+      - name: Refresh scoreboard
+        run: python production_report.py --json
+        continue-on-error: true
+
       - name: Commit and push CSV if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add nws_forecast_log.csv accuweather_log.csv lax_nws_forecast_log.csv lax_accuweather_log.csv || true
-          git add engine_log.csv lax_engine_log.csv pick_timeline.json lax_pick_timeline.json 2>/dev/null || true
+          git add engine_log.csv lax_engine_log.csv pick_timeline.json lax_pick_timeline.json \
+                  scoreboard.json lax_scoreboard.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No CSV changes to commit"
             exit 0

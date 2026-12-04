@@ -43,6 +43,12 @@ jobs:
           while [ $SECONDS -lt $end ]; do
             started=$SECONDS
             gh workflow run forecast-frequent.yml --ref main || echo "::warning::forecast dispatch failed"
+            # The logger captures the official high (climate report). Its own
+            # cron is throttled too — Dec 3's high was not logged until the next
+            # morning. Run it at the top of every hour.
+            if [ "$(date -u +%M)" -lt 10 ]; then
+              gh workflow run logger.yml --ref main || echo "::warning::logger dispatch failed"
+            fi
             # Nightly retrain at 05:00 UTC, once per UTC day, on time.
             today=$(date -u +%F); hour=$(date -u +%H)
             if [ "$hour" = "05" ] && [ "$retrained" != "$today" ]; then

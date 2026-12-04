@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import json
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -107,6 +108,34 @@ def load_backtest(prefix: str) -> dict[str, float]:
         return {r["date"]: float(r["stack"]) for r in csv.DictReader(f) if r.get("stack")}
 
 
+_ENGINE_PARITY: dict[str, int] = {}
+
+
+def load_engine_calls(prefix: str) -> tuple[dict[str, float], dict[str, float]]:
+    """(first call, last call) point estimate per target date from *engine_log.csv."""
+    first: dict[str, float] = {}
+    last: dict[str, float] = {}
+    p = Path(f"{prefix}engine_log.csv")
+    if p.exists():
+        with p.open() as f:
+            for r in csv.DictReader(f):
+                try:
+                    v = float(r["point_f"])
+                except (KeyError, ValueError, TypeError):
+                    continue
+                first.setdefault(r["target_date"], v)
+                last[r["target_date"]] = v
+                par = _parity_from_label(r.get("pick") or "")
+                if par is None:
+                    for lab in (json.loads(r["probs"]) if r.get("probs") else {}):
+                        par = _parity_from_label(lab)
+                        if par is not None:
+                            break
+                if par is not None:
+                    _ENGINE_PARITY.setdefault(r["target_date"], par)
+    return first, last
+
+
 def mae(pairs: list[tuple[float, float]]) -> float | None:
     return round(sum(abs(a - b) for a, b in pairs) / len(pairs), 2) if pairs else None
 
@@ -154,12 +183,26 @@ def build_scoreboard(city: str, windows=(30, 90, None)) -> dict:
         except (KeyError, ValueError, TypeError):
             pass
     bt = load_backtest(prefix)
+    # The ledger is exported from Supabase once a night, so yesterday would be
+    # missing until the following night. The engine's own log is committed
+    # every 10 minutes: use its first and last call of the day to fill gaps.
+    _ENGINE_PARITY.clear()
+    eng_first, eng_last = load_engine_calls(prefix)
+    for d, par in _ENGINE_PARITY.items():
+        ledger.setdefault(d, {}).setdefault("parity", par)
+    for d, v in eng_first.items():
+        if d not in ml:
+            ml[d] = v
+            ledger.setdefault(d, {}).setdefault("ml_version", "v17")
     ml_final = {}
     for d, row in ledger.items():
         try:
             ml_final[d] = float(row["ml_latest"])
         except (KeyError, ValueError, TypeError):
             pass
+    for d, v in eng_last.items():
+        ml_final.setdefault(d, v)
+        ledger.setdefault(d, {}).setdefault("ml_latest", v)
 
     today = datetime.now()
     out = {"city": city, "label": cfg["label"], "generated": today.strftime("%Y-%m-%d"),
