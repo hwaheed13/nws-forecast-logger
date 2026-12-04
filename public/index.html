@@ -324,6 +324,23 @@
       .content { padding: 22px 16px 48px; }
     }
     @media (max-width: 520px) { .side-foot #btn-billing { display: none; } .stats { grid-template-columns: 1fr 1fr; } .card { padding: 20px 18px 18px; } }
+
+    /* 2026-12-04b — use the width, make the answer the loudest thing, tuck the fine print away */
+    .content { max-width: 1520px; padding: 32px 48px 64px; }
+    .pick { margin: 10px 0 2px; align-items: baseline; }
+    .pick .bucket { font-weight: 700; font-size: clamp(52px, 5.2vw, 84px); letter-spacing: -.055em; }
+    .pick .conf { padding: 0; } .pick .conf b { display: inline; font: 700 clamp(26px, 2.4vw, 38px)/1 var(--ui); color: var(--ink); letter-spacing: -.03em; }
+    .pick .conf span { font-size: 15px; color: var(--ink-2); margin-left: 6px; }
+    .mline { font-size: 15px; color: var(--ink-2); margin: 4px 0 18px; } .mline b { color: var(--ink); font-weight: 600; }
+    .mline .agree { color: var(--hit); font-weight: 600; } .mline .differ { color: var(--miss); font-weight: 600; }
+    .eyebrow > span:first-child { color: var(--ink); font-weight: 700; }
+    details.more { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 14px; color: var(--ink-2); }
+    details.more summary { cursor: pointer; font-weight: 600; color: var(--ink-2); list-style: none; width: fit-content; }
+    details.more summary::-webkit-details-marker { display: none; }
+    details.more summary::after { content: " +"; color: var(--ink-3); } details.more[open] summary::after { content: " −"; }
+    details.more p { margin: 10px 0 0; } details.more p b { color: var(--ink); font-weight: 600; }
+    details.more .nudge { border-top: 0; padding-top: 4px; }
+    @media (max-width: 1000px) { .content { padding: 22px 16px 48px; } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   </style>
 </head>
@@ -365,11 +382,11 @@
     <main>
       <!-- TODAY: the answer -->
       <div class="pane" data-pane="today" role="tabpanel" aria-labelledby="tab-today">
-        <div class="stats" id="readings" aria-label="Forecasts and observations"></div>
-        <div class="grid2" style="margin-top:20px">
+        <div class="grid2">
           <article class="card" id="card-today" aria-live="polite"></article>
           <article class="card" id="card-tomorrow" aria-live="polite"></article>
         </div>
+        <div class="stats" id="readings" aria-label="Forecasts and observations" style="margin-top:20px"></div>
         <button type="button" class="readlink" id="read-link" data-goto="why"></button>
         <div class="panel" id="versions" style="margin-top:12px" hidden></div>
       </div>
@@ -659,7 +676,7 @@
       const chip = ageMin > 240 ? `<span class="chip warn">Updated ${Math.round(ageMin / 60)}h ago</span>` : `<span class="chip live">Updated ${esc(clock(r.timestamp, c.tz))} ${c.tzAbbr}</span>`;
       const buckets = v.market;
       const settled = buckets && !buckets[0].stale ? buckets.find((b) => b.price >= 0.97) : null;
-      let body = "", outcome = "", note = "";
+      let body = "", outcome = "", note = "", detail = "";
       if (!buckets) {
         body = `<div class="pick"><div class="bucket">${point.toFixed(1)}<small>°F</small></div></div><div class="sub">Kalshi buckets for this day aren't listed yet — showing the point estimate (rounds to <b>${roundHalfUp(point)}°</b>).</div>`;
       } else {
@@ -669,18 +686,23 @@
         const order = p.map((x, i) => [x, i]).filter(([, i]) => i !== top).sort((a, b) => b[0] - a[0]);
         const runner = order.length && order[0][0] >= 0.05 ? order[0] : null;
         const max = 1, n20 = Math.round(p[top] * 20);
-        body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>model probability</span></div>` : ""}</div>
-          <div class="sub">Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land here` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%) · the two together <b>${Math.round((p[top] + runner[0]) * 100)}%</b>` : ""}</div>
-${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const b = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return b.open_bucket_hit == null ? "" : `<div class="sub" style="margin-top:-8px">Updated with today's station readings. At this hour, with the high still to come, it has been right <b>${pct(b.open_bucket_hit)}</b> of the time.</div>`; })()}
-                    <div class="dist" role="table" aria-label="Model probability and market price by bucket">
+        const lead = buckets[0].unopened ? null : [...buckets].sort((x, y) => (y.price || 0) - (x.price || 0))[0];
+        const agree = lead && bucketKey(lead) === bucketKey(buckets[top]);
+        const mline = buckets[0].unopened ? `Kalshi has not opened this market yet`
+          : lead ? `Kalshi favours <b>${esc(bucketShort(lead))}</b> at ${Math.round((lead.price || 0) * 100)}¢ — ${agree ? `<span class="agree">same as the model</span>` : `<span class="differ">the model disagrees</span>`}` : "";
+        const intraLine = (() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const bh = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return bh.open_bucket_hit == null ? "" : `<p>Updated with today's station readings. At this hour, with the high still to come, it has been right <b>${pct(bh.open_bucket_hit)}</b> of the time.</p>`; })();
+        body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>likely</span></div>` : ""}</div>
+          ${mline ? `<div class="mline">${mline}</div>` : ""}
+          <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
             ${buckets.map((b, i) => { const edge = has && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
               return `<div class="row${i === top ? " top" : ""}" role="row"><span class="lab">${esc(bucketShort(b))}</span>
                 <span class="track"><span class="bar" style="width:${(p[i] / max * 100).toFixed(1)}%"></span>${b.price != null ? `<span class="tick" style="left:${(b.price / max * 100).toFixed(1)}%"></span>` : ""}</span>
                 <span class="num">${has ? Math.round(p[i] * 100) + "%" : "—"}</span><span class="num mkt">${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}</span>
                 <span class="edge ${edge > 2 ? "pos" : edge < -2 ? "neg" : ""}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge}</span></div>`; }).join("")}
-          </div>
-          <div class="legend"><span><i class="lm"></i>Model probability</span><span><i class="lk"></i>Kalshi price${buckets[0].unopened ? " (market not open yet)" : buckets[0].stale ? " (at time of call)" : " (live)"}</span><span>Edge = model − price</span></div>`;
+          </div>`;
+        detail = `<p>Point estimate <b>${point.toFixed(1)}°F</b>${has ? ` · about <b>${n20} in 20</b> days like this land in the pick` : ""}${runner ? ` · next most likely <b>${esc(bucketText(buckets[runner[1]]))}</b> (${Math.round(runner[0] * 100)}%) · the two together <b>${Math.round((p[top] + runner[0]) * 100)}%</b>` : ""}.</p>${intraLine}
+          <p class="muted">Bar = model probability · tick = Kalshi price${buckets[0].unopened ? " (market not open yet)" : buckets[0].stale ? " (at time of call)" : " (live)"} · edge = model − price.</p>`;
         if (settled) {
           const firstB = v.firstCall && (buckets.find((b) => bucketKey(b) === v.firstCall.ml_bucket_canonical) || buckets.find((b) => inBucket(b, roundHalfUp(v.firstCall.ml_f_canonical))));
           const graded = firstB || buckets[top], hit = bucketKey(graded) === bucketKey(settled);
@@ -710,7 +732,8 @@ ${(() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return 
       const slider = buckets && !settled ? `<div class="nudge"><label for="n-${dateISO}">Think it runs warmer or cooler?</label>
           <input type="range" id="n-${dateISO}" min="-3" max="3" step="0.5" value="${shift}" data-nudge="${dateISO}" aria-label="Adjust the model's estimate in degrees">
           <span><b>${shift > 0 ? "+" : ""}${shift.toFixed(1)}°F</b>${shift ? ` <button type="button" class="ghost" data-reset="${dateISO}">Reset</button>` : ""}</span></div>` : "";
-      el.innerHTML = head(settled ? `<span class="chip">Decided</span>` : chip) + outcome + body + slider + note;
+      const more = (detail || slider || note) && !settled ? `<details class="more"><summary>Details and what-if</summary>${detail}${slider}${note}</details>` : "";
+      el.innerHTML = head(settled ? `<span class="chip">Decided</span>` : chip) + outcome + body + more;
     }
 
     /* 3 · reversal risk */

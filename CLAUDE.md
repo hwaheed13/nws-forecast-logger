@@ -62,6 +62,20 @@ The real gain is on the day itself, from the station's own reports:
   after 10 AM, if observations cannot be fetched it ABSTAINS (holds last good).
 - History/train: `python intraday_model.py --city X --update --train` (nightly).
 
+**THE MARKET TEST (2026-12-04) — the model does NOT beat Kalshi yet.**
+Kalshi exposes hourly candles for ~68 settled days
+(`/series/{S}/markets/{T}/candlesticks`). Same days, same hours, model's
+walk-forward pick vs the market's favourite:
+- NYC: model 70% vs market 79% overall; noon 57% vs 78%; 2 PM 69% vs 84%.
+- LAX: model 70% vs market 84%; 2 PM 72% vs 95%.
+- When they disagree after noon the market is right 75–100% of the time.
+- Buying the model's pick whenever it showed a ≥5-point edge lost about 5¢ per
+  $1 contract (95% range −13¢ to +3¢). Mornings (8–10 AM) were roughly even.
+So the leg-up exists over NWS/AccuWeather, NOT over the market. The market is
+almost certainly using 5-minute station data the model does not have. Any
+"edge" shown on the dashboard is a disagreement with a better-informed
+market until this test says otherwise. Re-run it before claiming an edge.
+
 **Kalshi structure rules (2026-12 fixes — do not regress):**
 - Bucket labels come from `strike_type`/`floor_strike`/`cap_strike`
   (`_kalshi_bucket_from_market`). Kalshi nulled `subtitle`; the title fallback
