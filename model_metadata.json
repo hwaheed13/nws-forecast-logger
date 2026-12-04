@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-03T05:24:38.596967",
+  "trained_on": "2026-12-04T05:01:22.433268",
   "num_days": 501,
   "date_range": {
     "start": "2025-07-03",
@@ -38,7 +38,7 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 1.8023185479446906,
+  "residual_std": 1.8024225303514367,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
@@ -56,57 +56,57 @@
     },
     "fall": {
       "days": 182,
-      "insample_mae": 0.63
+      "insample_mae": 0.64
     },
     "winter": {
       "days": 92,
-      "insample_mae": 0.72
+      "insample_mae": 0.73
     },
     "spring": {
       "days": 92,
-      "insample_mae": 0.75
+      "insample_mae": 0.73
     }
   },
   "top_features": [
     {
       "name": "day_of_year_cos",
-      "importance": 0.201
+      "importance": 0.1968
     },
     {
       "name": "accu_spread",
-      "importance": 0.1476
+      "importance": 0.1471
     },
     {
       "name": "accu_std",
-      "importance": 0.117
+      "importance": 0.1165
     },
     {
       "name": "accu_trend",
-      "importance": 0.0962
+      "importance": 0.0958
     },
     {
       "name": "rolling_bias_21d",
-      "importance": 0.0905
+      "importance": 0.0956
     },
     {
       "name": "nws_mean",
-      "importance": 0.0624
-    },
-    {
-      "name": "accu_min",
-      "importance": 0.0417
+      "importance": 0.0735
     },
     {
       "name": "forecast_acceleration",
-      "importance": 0.041
+      "importance": 0.0426
+    },
+    {
+      "name": "accu_min",
+      "importance": 0.0387
+    },
+    {
+      "name": "accu_first",
+      "importance": 0.0382
     },
     {
       "name": "nws_accu_mean_diff",
-      "importance": 0.0344
-    },
-    {
-      "name": "accu_last",
-      "importance": 0.0332
+      "importance": 0.0321
     }
   ],
   "hyperparameters": {
