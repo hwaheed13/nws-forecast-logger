@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
     (function () {
       try {
@@ -257,6 +257,73 @@
       .box .big { font-size: 26px; }
       .nudge { grid-template-columns: 1fr; gap: 6px; }
     }
+
+    /* ═════ 2026-12-04 visual system — white, thin borders, Inter, a left rail ═════ */
+    :root {
+      --bg: #ffffff; --surface: #ffffff; --surface-2: #f6f6f5; --line: #e7e7e5; --line-2: #d4d4d1;
+      --ink: #1f1f1f; --ink-2: #5f5f5c; --ink-3: #8c8c88;
+      --model: #0d8a7a; --model-soft: #e1f3f0; --model-ink: #0a6b5f;
+      --grad: linear-gradient(100deg, #1e6fb5 0%, #0d9473 100%);
+      --shadow: none; --radius: 12px;
+      --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f0f10; --surface: #151516; --surface-2: #1c1c1e; --line: #29292c; --line-2: #3a3a3e;
+      --ink: #f1f1f0; --ink-2: #a9a9a6; --ink-3: #77777a;
+      --model: #35c3b1; --model-soft: #11302d; --model-ink: #7fe0d3;
+      --grad: linear-gradient(100deg, #6cb4f2 0%, #3fd0a8 100%);
+    }
+    body { font-size: 15px; }
+    .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+    .side { position: sticky; top: 0; align-self: start; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 20px 14px; border-right: 1px solid var(--line); background: var(--surface-2); }
+    .side .brand { margin: 0 6px 4px; } .brand span { font: 600 17px/1 var(--ui); letter-spacing: -.02em; } .brand img { width: 26px; height: 26px; }
+    .cityseg { display: grid; grid-template-columns: 1fr 1fr; border-radius: 10px; background: var(--surface); }
+    .seg { border-radius: 10px; } .seg button { border-radius: 8px; padding: 6px 12px; font-weight: 500; }
+    .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+    .tabs { position: static; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; background: none; backdrop-filter: none; border: 0; overflow: visible; }
+    .tabs button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; font-weight: 500; font-size: 14px; color: var(--ink-2); }
+    .tabs button i { font-style: normal; width: 18px; text-align: center; color: var(--ink-3); font-size: 13px; }
+    .tabs button:hover { background: var(--surface); color: var(--ink); }
+    .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
+    .tabs button[aria-selected="true"] i { color: var(--model); }
+    .side-foot { margin-top: auto; display: grid; gap: 6px; }
+    .ghost { border-radius: 8px; background: transparent; text-align: left; } .side-foot .ghost { border-color: transparent; padding: 7px 10px; } .side-foot .ghost:hover { background: var(--surface); border-color: var(--line); }
+    .content { max-width: 1120px; width: 100%; min-width: 0; margin: 0 auto; padding: 36px 40px 64px; }
+    body { overflow-x: clip; }   /* hidden tooltips on right-edge cards must not widen the page */
+    .pagehead { margin-bottom: 22px; }
+    .eyebrow2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }
+    h1 { margin: 0; font: 600 clamp(30px, 3.6vw, 44px)/1.08 var(--ui); letter-spacing: -.035em; }
+    h2 { font: 600 24px/1.2 var(--ui); letter-spacing: -.025em; }
+    .context { border: 0; padding: 10px 0 0; margin: 0; font-size: 14px; }
+    .banner { border-radius: 10px; border-color: var(--line); background: var(--surface-2); }
+    /* joined stat row */
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--line); gap: 1px; }
+    .stats .box { border: 0; border-radius: 0; padding: 18px 20px; background: var(--surface); }
+    .box > h3, .panel > h3 { font-size: 11.5px; letter-spacing: .1em; }
+    .box .big { font: 600 38px/1.1 var(--ui); letter-spacing: -.04em; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; }
+    .box .big small { -webkit-text-fill-color: var(--ink-3); font-weight: 500; }
+    .box .big.none { background: none; color: var(--ink-3); -webkit-text-fill-color: var(--ink-3); }
+    .card { box-shadow: none; padding: 26px 28px 22px; }
+    .card, .panel, .tablewrap.framed { border-radius: var(--radius); }
+    .pick .bucket { font: 600 clamp(44px, 5.4vw, 64px)/1 var(--ui); letter-spacing: -.05em; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: 4px; }
+    .pick .conf b { font-size: 24px; letter-spacing: -.02em; }
+    .eyebrow { letter-spacing: .1em; } .chip { border-radius: 6px; } .chip.live { background: var(--surface-2); color: var(--ink-2); border-color: var(--line); }
+    .bar, .contender.ours .bar, .hours .col i, .calib .h, .wbar { background: var(--grad); }
+    .track, .bar { border-radius: 4px; } .note, .outcome, .sig { border-radius: 10px; }
+    .readlink, .read { border-radius: var(--radius); } .read { border-left-width: 1px; background: var(--surface-2); }
+    .read.cool, .read.warm { border-left-width: 3px; }
+    .sec-head p, .cap { color: var(--ink-3); }
+    footer { border-top-color: var(--line); }
+    @media (max-width: 1000px) {
+      .shell { display: block; }
+      .side { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(8px); }
+      .side .brand { margin: 0 auto 0 0; } .cityseg { display: inline-grid; }
+      .tabs { order: 5; flex-direction: row; width: 100%; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+      .tabs button { width: auto; white-space: nowrap; padding: 7px 11px; } .tabs button i { display: none; }
+      .side-foot { margin: 0; display: flex; gap: 2px; } .side-foot .ghost { padding: 6px 8px; font-size: 12.5px; }
+      .content { padding: 22px 16px 48px; }
+    }
+    @media (max-width: 520px) { .side-foot #btn-billing { display: none; } .stats { grid-template-columns: 1fr 1fr; } .card { padding: 20px 18px 18px; } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
   </style>
 </head>
@@ -265,33 +332,40 @@
     <div class="gate-card"><b>Daily Dew Point</b><span id="gate-msg">Checking access…</span><div class="spinner" aria-hidden="true"></div></div>
   </div>
 
-  <div id="app" class="wrap" hidden>
-    <header class="top">
+  <div id="app" class="shell" hidden>
+    <aside class="side">
       <a class="brand" href="/"><img src="/favicon.svg" alt=""><span>Daily Dew Point</span></a>
-      <div class="seg" role="group" aria-label="City">
+      <div class="seg cityseg" role="group" aria-label="City">
         <button type="button" data-city="nyc">New York</button>
         <button type="button" data-city="lax">Los Angeles</button>
       </div>
-      <button type="button" class="ghost" id="themeToggle" aria-label="Change colour theme">Theme: <span class="theme-label">Auto</span></button>
-      <button type="button" class="ghost" id="btn-billing">Billing</button>
-      <button type="button" class="ghost" id="btn-logout">Sign out</button>
-    </header>
-    <div class="context" id="context"></div>
-    <div id="banner"></div>
+      <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+        <button type="button" role="tab" data-tab="today" id="tab-today"><i>☀</i>Today</button>
+        <button type="button" role="tab" data-tab="changes" id="tab-changes"><i>↺</i>Forecast changes</button>
+        <button type="button" role="tab" data-tab="why" id="tab-why"><i>◔</i>Why<span class="tdot" id="why-dot" hidden></span></button>
+        <button type="button" role="tab" data-tab="market" id="tab-market"><i>$</i>Market</button>
+        <button type="button" role="tab" data-tab="record" id="tab-record"><i>✓</i>Track record</button>
+        <button type="button" role="tab" data-tab="history" id="tab-history"><i>≡</i>History</button>
+      </nav>
+      <div class="side-foot">
+        <button type="button" class="ghost" id="themeToggle" aria-label="Change colour theme">Theme: <span class="theme-label">Auto</span></button>
+        <button type="button" class="ghost" id="btn-billing">Billing</button>
+        <button type="button" class="ghost" id="btn-logout">Sign out</button>
+      </div>
+    </aside>
 
-    <nav class="tabs" role="tablist" aria-label="Dashboard sections">
-      <button type="button" role="tab" data-tab="today" id="tab-today">Today</button>
-      <button type="button" role="tab" data-tab="changes" id="tab-changes">Forecast changes</button>
-      <button type="button" role="tab" data-tab="why" id="tab-why">Why<span class="tdot" id="why-dot" hidden></span></button>
-      <button type="button" role="tab" data-tab="market" id="tab-market">Market</button>
-      <button type="button" role="tab" data-tab="record" id="tab-record">Track record</button>
-      <button type="button" role="tab" data-tab="history" id="tab-history">History</button>
-    </nav>
+    <div class="content">
+    <div class="pagehead">
+      <p class="eyebrow2" id="pageeyebrow"></p>
+      <h1 id="pagetitle"></h1>
+      <div class="context" id="context"></div>
+    </div>
+    <div id="banner"></div>
 
     <main>
       <!-- TODAY: the answer -->
       <div class="pane" data-pane="today" role="tabpanel" aria-labelledby="tab-today">
-        <div class="grid4" id="readings" aria-label="Forecasts and observations"></div>
+        <div class="stats" id="readings" aria-label="Forecasts and observations"></div>
         <div class="grid2" style="margin-top:20px">
           <article class="card" id="card-today" aria-live="polite"></article>
           <article class="card" id="card-tomorrow" aria-live="polite"></article>
@@ -380,6 +454,7 @@
       <a href="/classic.html">Classic dashboard</a><a href="/changelog.html">Changelog</a><a href="/about.html">About</a><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a>
       <span class="sp" id="foot-gen"></span>
     </footer>
+    </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -480,7 +555,7 @@
     async function load() {
       const c = CITIES[city], today = isoIn(c.tz), tomorrow = addDays(today, 1);
       const cols = "target_date,lead_used,timestamp,ml_f,ml_bucket,ml_confidence,ml_bucket_probs,ml_bucket_canonical,ml_f_canonical,ml_version,nws_d0,nws_d1,accuweather,kalshi_market_snapshot";
-      const [pred, snap, mT, mM, obs, now, six, dsmTxt, atm, flip, models, board, meta, intra, timeline] = await Promise.all([
+      const [pred, snap, mT, mM, obs, now, six, dsmTxt, cliTxt, atm, flip, models, board, meta, intra, timeline] = await Promise.all([
         sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow]).not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
         sb.from("prediction_logs").select("timestamp,atm_snapshot").eq("city", city).eq("target_date", today).eq("lead_used", "today_for_today").not("atm_snapshot", "is", null).order("timestamp", { ascending: false }).limit(1),
         loadMarket(today), loadMarket(tomorrow),
@@ -488,13 +563,14 @@
         soft(getJSON(`/api/nws-current-temp?station=${c.station}`)),
         soft(getJSON(`/api/nws-6hr-json?station=${c.station}&tz=${encodeURIComponent(c.tz)}`)),
         city === "nyc" ? soft(fetch("/api/nws-dsm?issuedby=NYC&site=NWS&product=DSM").then((r) => r.ok ? r.text() : null)) : null,
+        soft(fetch(`/api/nws-dsm?issuedby=${c.station.slice(1)}&site=${city === "lax" ? "LOX" : "NWS"}&product=CLI`).then((r) => r.ok ? r.text() : null)),
         soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
         loadModels(c, today, tomorrow), repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
         repoJSON(`${c.prefix}intraday_metadata.json`), repoJSON(`${c.prefix}pick_timeline.json`),
       ]);
       let s = snap.data && snap.data[0] ? snap.data[0].atm_snapshot : null;
       if (typeof s === "string") { try { s = JSON.parse(s); } catch { s = null; } }
-      state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, now, six, dsmTxt, atm, flip, models,
+      state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, now, six, dsmTxt, cliTxt, atm, flip, models,
                 snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, intra, timeline, today, tomorrow, loadedAt: new Date() };
       render();
     }
@@ -508,24 +584,42 @@
       return { rows, latest, firstCall, market };
     }
     const obsHigh = () => { const o = state.obs; if (!o || o.highF == null) return null; const night = o.overnightMaxF != null && o.overnightMaxF > o.highF; return { v: night ? o.overnightMaxF : o.highF, at: night ? o.overnightMaxAt : o.atISO }; };
-    function parseDSM(txt) {      // "KNYC DS 1600 01/12 491459/ 420806//" → max 49 at 14:59
-      const m = txt && /\bDS\s+\d{4}\s+\d\d\/\d\d\s+(-?\d{2,3})(\d{2})(\d{2})\//.exec(txt.replace(/<[^>]+>/g, " "));
-      if (!m) return null; const h = +m[2];
-      return { max: +m[1], at: `${((h + 11) % 12) + 1}:${m[3]} ${h >= 12 ? "PM" : "AM"}` };
+    function parseDSM(txt) {      // "KNYC DS 1600 02/12 491542/" → today's running official max, 49 at 15:42
+      const t = (txt || "").replace(/<[^>]+>/g, " "), [, mo, dd] = state.today.split("-");
+      let best = null;
+      for (const m of t.matchAll(/\bDS\s+(?:(\d{4})\s+)?(\d\d)\/(\d\d)\s+(-?\d{1,3})(\d{2})(\d{2})\//g)) {
+        if (m[2] !== dd || m[3] !== mo) continue;                       // another day's message
+        const h = +m[5], cand = { max: +m[4], at: `${((h + 11) % 12) + 1}:${m[6]} ${h >= 12 ? "PM" : "AM"}`, asOf: m[1] ? `${((+m[1].slice(0, 2) + 11) % 12) + 1} ${+m[1].slice(0, 2) >= 12 ? "PM" : "AM"}` : "final", ord: m[1] ? +m[1] : 9999 };
+        if (!best || cand.ord > best.ord) best = cand;
+      }
+      return best;
+    }
+    function parseCLI(txt) {      // the climate report: the number Kalshi settles on
+      const t = (txt || "").replace(/<[^>]+>/g, " ");
+      const d0 = /CLIMATE\s+SUMMARY\s+FOR\s+([A-Z]+)\s+(\d{1,2})\s+(\d{4})/.exec(t), d = d0 && [null, `${d0[1]} ${d0[2]} ${d0[3]}`], mx = /^\s*MAXIMUM\s+(-?\d+)\s+(\d{1,2}:?\d{2}\s*[AP]M)?/m.exec(t);
+      if (!d || !mx) return null;
+      const date = new Date(d[1] + " 12:00 UTC").toISOString().slice(0, 10);
+      const at = mx[2] ? mx[2].replace(/^(\d{1,2})(\d{2})/, "$1:$2").replace(/\s+/g, " ") : "";
+      return { date, max: +mx[1], at, prelim: /VALID\s+(TODAY\s+)?AS\s+OF/.test(t) };
     }
 
-    /* 1 · readings */
+    /* 1 · readings: forecasts, what the station has done, and the two official numbers */
     function renderReadings() {
-      const c = CITIES[city], t = dayView(state.today), m = dayView(state.tomorrow), d = parseDSM(state.dsmTxt), oh = obsHigh();
+      const c = CITIES[city], t = dayView(state.today), m = dayView(state.tomorrow), d = parseDSM(state.dsmTxt), cli = parseCLI(state.cliTxt), oh = obsHigh();
       const fc = (v, isToday) => { const r = v && v.latest; const nws = r ? (isToday ? (r.nws_d0 ?? r.nws_d1) : (r.nws_d1 ?? r.nws_d0)) : null;
-        return `<div class="big">${deg(nws)}<small>NWS</small></div><div class="minis"><span>AccuWeather <b>${deg(r && r.accuweather)}</b></span><span>Model <b>${deg(r && r.ml_f, 1)}</b></span></div>`; };
-      $("readings").innerHTML = `
-        <div class="box"><h3>Today's forecast</h3>${fc(t, true)}</div>
-        <div class="box" id="high-box"><h3>${d ? "Daily summary high" : "High so far"}</h3><div class="big">${d ? deg(d.max) : deg(oh && oh.v, 1)}<small>${d ? esc(d.at) : oh && oh.at ? esc(clock(oh.at, c.tz)) : ""}</small></div>
-          <div class="minis">${d && oh ? `<span>Station high so far <b>${deg(oh.v, 1)}</b></span>` : `<span>${c.station} · preliminary until the climate report</span>`}</div></div>
-        <div class="box"><h3>Observed</h3><div class="big">${deg(state.now && state.now.currentF)}<small>now</small></div>
-          <div class="minis">${state.six && state.six.value != null ? `<span>6-hour max <b>${deg(state.six.value)}</b></span>${state.six.time ? `<span>${esc(state.six.time)}</span>` : ""}` : `<span>${c.station} · ${esc(c.place)}</span>`}</div></div>
-        <div class="box"><h3>Tomorrow's forecast</h3>${fc(m, false)}</div>`;
+        return `<div class="big${nws == null ? " none" : ""}">${deg(nws)}<small>NWS</small></div><div class="minis"><span>AccuWeather <b>${deg(r && r.accuweather)}</b></span><span>Model <b>${deg(r && r.ml_f, 1)}</b></span></div>`; };
+      const cliToday = cli && cli.date === state.today, cliYest = cli && cli.date === addDays(state.today, -1);
+      const cells = [
+        `<div class="box"><h3>Today's forecast</h3>${fc(t, true)}</div>`,
+        `<div class="box"><h3>Observed</h3><div class="big${state.now?.currentF == null ? " none" : ""}">${deg(state.now && state.now.currentF)}<small>now</small></div>
+          <div class="minis">${oh ? `<span>High so far <b>${deg(oh.v, 1)}</b>${oh.at ? ` ${esc(clock(oh.at, c.tz))}` : ""}</span>` : ""}${state.six && state.six.value != null ? `<span>6-hour max <b>${deg(state.six.value)}</b></span>` : ""}</div></div>`,
+        city === "nyc" ? `<div class="box"><h3>Daily summary (DSM)</h3><div class="big${d ? "" : " none"}">${d ? deg(d.max) : "—"}<small>${d ? esc(d.at) : ""}</small></div>
+          <div class="minis"><span>${d ? `Station's running maximum as of ${esc(d.asOf)}` : "Not issued yet today · arrives about 3:15 PM and 4:15 PM"}</span></div></div>` : "",
+        `<div class="box" id="high-box"><h3>Official high (climate report)</h3><div class="big${cliToday ? "" : " none"}">${cliToday ? deg(cli.max) : "—"}<small>${cliToday ? esc(cli.at) : ""}</small></div>
+          <div class="minis"><span>${cliToday ? (cli.prelim ? "Preliminary — final report tomorrow morning" : "Final · this is the number Kalshi settles on") : `Not issued yet today${cliYest ? ` · yesterday's was <b>${deg(cli.max)}</b>` : ""}`}</span></div></div>`,
+        `<div class="box"><h3>Tomorrow's forecast</h3>${fc(m, false)}</div>`,
+      ];
+      $("readings").innerHTML = cells.join("");
       renderTrails().catch(console.error);
     }
 
@@ -542,8 +636,6 @@
       const n = rows.reduce((s2, r) => s2 + Math.max(0, r[1].length - 1), 0);
       el.innerHTML = `<div class="vhead"><h3>Today's forecasts · revised ${n} time${n === 1 ? "" : "s"}</h3><button type="button" data-goto="changes" data-rev-go="today">See all changes →</button></div>
         <dl class="vers">${rows.map(([name, pts, d1]) => `<dt>${name}</dt><dd>${line(pts, d1)}</dd>`).join("")}</dl>`;
-      const off = logs.nws.actual[today], box = $("high-box");
-      if (off != null && box) box.innerHTML = `<h3>Official high</h3><div class="big">${deg(off)}<small>climate report</small></div><div class="minis"><span>This is the number Kalshi settles on</span></div>`;
     }
 
     /* Every bucket the model held for a day, in order, with when it took each one. */
@@ -998,7 +1090,9 @@ const fin = w.production_ml_final;
       document.querySelectorAll("[data-city]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.city === city)));
       document.querySelectorAll("[data-win]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.win === win)));
       const newest = state.rows[0], stale = newest && (Date.now() - new Date(newest.timestamp)) / 3600000 > 4;
-      $("context").innerHTML = `<span><strong>${esc(c.label)}</strong> · ${esc(c.place)} (${c.station})</span><span>${esc(prettyDate(state.today, { weekday: "long", month: "long", day: "numeric" }))} · ${c.tzAbbr}</span>
+      $("pageeyebrow").textContent = `${c.place} · ${c.station}`;
+      $("pagetitle").textContent = `${c.label}, ${prettyDate(state.today, { weekday: "long", month: "long", day: "numeric" })}`;
+      $("context").innerHTML = `<span>Kalshi high-temperature market · settles on the NWS climate report</span>
         <span><span class="dot${stale ? " stale" : ""}"></span>${newest ? `Model updated ${esc(clock(newest.timestamp, c.tz))} ${c.tzAbbr}` : "Waiting for the first model call"}</span>`;
       const gate = state.meta?.gate, versions = new Set(state.rows.map((r) => r.ml_version));
       let banner = "";
@@ -1023,9 +1117,10 @@ const fin = w.production_ml_final;
     document.querySelectorAll("[data-rev]").forEach((b) => b.addEventListener("click", () => { revKey = b.dataset.rev; renderChanges().catch(console.error); }));
     $("rev-date").addEventListener("change", (e) => { if (e.target.value) { revKey = e.target.value; renderChanges().catch(console.error); } });
     document.querySelector(".tabs").addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
       const cur = TABS.indexOf(document.querySelector('[data-tab][aria-selected="true"]').dataset.tab);
-      const next = TABS[(cur + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+      const next = TABS[(cur + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : TABS.length - 1)) % TABS.length];
       setTab(next); $("tab-" + next).focus();
     });
     document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (!g) return; if (g.dataset.revGo) { revKey = g.dataset.revGo; renderChanges().catch(console.error); } setTab(g.dataset.goto); });
