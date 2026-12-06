@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-06T05:02:22.006456",
+  "trained_on": "2026-12-06T05:13:08.401495",
   "version": "v3_unified_regression",
   "num_days": 1799,
   "num_forecast_days": 504,
@@ -9,33 +9,45 @@
     "end": "2026-12-05"
   },
   "performance": {
-    "cv_mae": 1.11,
-    "cv_bucket_accuracy_1f": 0.2913,
-    "residual_std": 1.67,
+    "cv_mae": 1.13,
+    "cv_bucket_accuracy_1f": 0.2567,
+    "residual_std": 1.62,
     "per_fold_mae": [
       1.07,
       1.11,
       0.89,
-      1.09,
-      1.4
+      1.12,
+      1.47
     ],
     "per_fold_bucket_acc": [
-      0.3317,
-      0.2508
+      0.2927,
+      0.2207
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.4297
+      "importance": 0.4748
     },
     {
       "name": "mm_mean",
-      "importance": 0.2825
+      "importance": 0.2834
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0437
+      "importance": 0.037
+    },
+    {
+      "name": "accu_last",
+      "importance": 0.0004
+    },
+    {
+      "name": "atm_925mb_temp_max",
+      "importance": 0.0003
+    },
+    {
+      "name": "atm_dewpoint_mean",
+      "importance": 0.0003
     },
     {
       "name": "accu_post_9am_delta",
@@ -46,35 +58,31 @@
       "importance": 0.0002
     },
     {
-      "name": "atm_925mb_temp_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "atm_dewpoint_mean",
-      "importance": 0.0002
-    },
-    {
       "name": "atm_wind_dir_sin",
       "importance": 0.0002
-    },
-    {
-      "name": "mm_icon_max",
-      "importance": 0.0001
-    },
-    {
-      "name": "atm_vs_forecast_diff",
-      "importance": 0.0001
     },
     {
       "name": "mm_nbm_max",
       "importance": 0.0001
     },
     {
-      "name": "atm_wind_dir_cos",
+      "name": "mm_gem_max",
       "importance": 0.0001
     },
     {
-      "name": "mm_gem_hrdps_max",
+      "name": "mm_icon_max",
+      "importance": 0.0001
+    },
+    {
+      "name": "atm_humidity_min",
+      "importance": 0.0001
+    },
+    {
+      "name": "intra_heating_rate_pm",
+      "importance": 0.0001
+    },
+    {
+      "name": "prev_day_high",
       "importance": 0.0001
     },
     {
