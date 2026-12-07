@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-07T05:03:19.503456",
+  "trained_on": "2026-12-07T05:16:08.347926",
   "version": "v3_unified_regression",
   "num_days": 1800,
   "num_forecast_days": 505,
@@ -9,33 +9,41 @@
     "end": "2026-12-06"
   },
   "performance": {
-    "cv_mae": 1.12,
-    "cv_bucket_accuracy_1f": 0.2754,
-    "residual_std": 1.98,
+    "cv_mae": 1.13,
+    "cv_bucket_accuracy_1f": 0.249,
+    "residual_std": 1.62,
     "per_fold_mae": [
       1.09,
       1.07,
       0.88,
-      1.09,
-      1.45
+      1.12,
+      1.47
     ],
     "per_fold_bucket_acc": [
-      0.2976,
-      0.2533
+      0.278,
+      0.22
     ]
   },
   "top_features": [
     {
-      "name": "mm_mean",
-      "importance": 0.4557
+      "name": "atm_predicted_high",
+      "importance": 0.4498
     },
     {
-      "name": "atm_predicted_high",
-      "importance": 0.2432
+      "name": "mm_mean",
+      "importance": 0.2898
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0509
+      "importance": 0.0346
+    },
+    {
+      "name": "accu_last",
+      "importance": 0.0004
+    },
+    {
+      "name": "atm_925mb_temp_max",
+      "importance": 0.0004
     },
     {
       "name": "accu_post_9am_delta",
@@ -46,15 +54,7 @@
       "importance": 0.0002
     },
     {
-      "name": "atm_925mb_temp_max",
-      "importance": 0.0002
-    },
-    {
       "name": "day_of_year_sin",
-      "importance": 0.0002
-    },
-    {
-      "name": "atm_wind_dir_sin",
       "importance": 0.0002
     },
     {
@@ -62,15 +62,19 @@
       "importance": 0.0002
     },
     {
-      "name": "accu_last",
+      "name": "atm_wind_dir_sin",
       "importance": 0.0002
     },
     {
       "name": "atm_wind_dir_cos",
-      "importance": 0.0001
+      "importance": 0.0002
     },
     {
-      "name": "atm_vs_forecast_diff",
+      "name": "mm_gem_max",
+      "importance": 0.0002
+    },
+    {
+      "name": "mm_icon_max",
       "importance": 0.0001
     },
     {
@@ -78,11 +82,7 @@
       "importance": 0.0001
     },
     {
-      "name": "mm_gem_hrdps_max",
-      "importance": 0.0001
-    },
-    {
-      "name": "mm_icon_max",
+      "name": "prev_day_high",
       "importance": 0.0001
     }
   ],
