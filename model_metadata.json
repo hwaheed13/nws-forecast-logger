@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-09T05:15:09.173200",
+  "trained_on": "2026-12-09T18:36:00.224027",
   "num_days": 507,
   "date_range": {
     "start": "2025-07-03",
@@ -38,15 +38,15 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 1.7926487821776518,
+  "residual_std": 1.7943537981182396,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
   "model_performance": {
     "cv_temperature_mae": 1.21,
-    "cv_bucket_accuracy": 0.369,
+    "cv_bucket_accuracy": 0.3714,
     "insample_temperature_mae": 0.7,
-    "insample_bucket_accuracy": 0.5148,
+    "insample_bucket_accuracy": 0.5128,
     "residual_std": 1.79
   },
   "seasonal_performance": {
@@ -60,7 +60,7 @@
     },
     "winter": {
       "days": 98,
-      "insample_mae": 0.73
+      "insample_mae": 0.74
     },
     "spring": {
       "days": 92,
@@ -70,43 +70,43 @@
   "top_features": [
     {
       "name": "day_of_year_cos",
-      "importance": 0.1604
-    },
-    {
-      "name": "accu_spread",
-      "importance": 0.1338
+      "importance": 0.1613
     },
     {
       "name": "accu_std",
-      "importance": 0.1272
+      "importance": 0.1378
+    },
+    {
+      "name": "accu_spread",
+      "importance": 0.1289
     },
     {
       "name": "accu_trend",
-      "importance": 0.0891
+      "importance": 0.0883
     },
     {
       "name": "nws_mean",
-      "importance": 0.0829
+      "importance": 0.0878
     },
     {
       "name": "rolling_bias_21d",
-      "importance": 0.0778
+      "importance": 0.0739
     },
     {
       "name": "accu_last",
-      "importance": 0.0758
+      "importance": 0.0659
     },
     {
       "name": "accu_min",
-      "importance": 0.0448
+      "importance": 0.052
     },
     {
       "name": "forecast_acceleration",
-      "importance": 0.0326
+      "importance": 0.0332
     },
     {
-      "name": "nws_accu_mean_diff",
-      "importance": 0.0257
+      "name": "nws_min",
+      "importance": 0.0264
     }
   ],
   "hyperparameters": {
