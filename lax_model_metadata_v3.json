@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-09T05:04:40.403648",
+  "trained_on": "2026-12-09T05:16:24.118114",
   "version": "v3_unified_regression",
   "num_days": 1802,
   "num_forecast_days": 281,
@@ -9,32 +9,32 @@
     "end": "2026-12-08"
   },
   "performance": {
-    "cv_mae": 1.06,
-    "cv_bucket_accuracy_1f": 0.3381,
-    "residual_std": 1.42,
+    "cv_mae": 1.05,
+    "cv_bucket_accuracy_1f": 0.3416,
+    "residual_std": 1.41,
     "per_fold_mae": [
       1.69,
       0.88,
       0.89,
       0.78,
-      1.03
+      1.01
     ],
     "per_fold_bucket_acc": [
-      0.3381
+      0.3416
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.5708
+      "importance": 0.5669
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.4977
+      "importance": 0.5085
     },
     {
       "name": "mm_mean",
-      "importance": 0.0026
+      "importance": 0.0024
     },
     {
       "name": "mm_icon_max",
@@ -42,7 +42,7 @@
     },
     {
       "name": "atm_overnight_min",
-      "importance": 0.0012
+      "importance": 0.001
     },
     {
       "name": "intra_temp_9am",
@@ -61,7 +61,19 @@
       "importance": 0.0005
     },
     {
+      "name": "atm_pressure_change",
+      "importance": 0.0005
+    },
+    {
+      "name": "day_of_year_cos",
+      "importance": 0.0004
+    },
+    {
       "name": "atm_pressure_mean",
+      "importance": 0.0004
+    },
+    {
+      "name": "atm_dewpoint_mean",
       "importance": 0.0004
     },
     {
@@ -69,19 +81,15 @@
       "importance": 0.0004
     },
     {
-      "name": "day_of_year_cos",
+      "name": "atm_bl_height_max",
       "importance": 0.0004
     },
     {
-      "name": "mm_std",
-      "importance": 0.0003
-    },
-    {
-      "name": "atm_wind_mean",
-      "importance": 0.0003
-    },
-    {
       "name": "atm_morning_temp_6am",
+      "importance": 0.0003
+    },
+    {
+      "name": "mm_std",
       "importance": 0.0003
     }
   ],
