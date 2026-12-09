@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-09T18:36:33.460313",
+  "trained_on": "2026-12-09T19:01:55.124694",
   "num_days": 281,
   "date_range": {
     "start": "2026-03-02",
@@ -38,14 +38,14 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 2.1942970636183707,
+  "residual_std": 2.1922930793401516,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
   "model_performance": {
     "cv_temperature_mae": 1.44,
-    "cv_bucket_accuracy": 0.2783,
-    "insample_temperature_mae": 0.93,
+    "cv_bucket_accuracy": 0.2826,
+    "insample_temperature_mae": 0.94,
     "insample_bucket_accuracy": 0.3737,
     "residual_std": 2.19
   },
@@ -56,11 +56,11 @@
     },
     "fall": {
       "days": 90,
-      "insample_mae": 0.88
+      "insample_mae": 0.89
     },
     "winter": {
       "days": 8,
-      "insample_mae": 0.61
+      "insample_mae": 0.62
     },
     "spring": {
       "days": 91,
@@ -70,43 +70,43 @@
   "top_features": [
     {
       "name": "accu_trend",
-      "importance": 0.1776
+      "importance": 0.1815
     },
     {
       "name": "month",
-      "importance": 0.1549
+      "importance": 0.155
     },
     {
       "name": "accu_last",
-      "importance": 0.1294
+      "importance": 0.1193
     },
     {
       "name": "accu_std",
-      "importance": 0.1113
+      "importance": 0.1131
     },
     {
       "name": "nws_accu_mean_diff",
-      "importance": 0.0715
+      "importance": 0.0741
     },
     {
       "name": "accu_mean",
-      "importance": 0.0622
+      "importance": 0.064
     },
     {
       "name": "nws_mean",
-      "importance": 0.0528
+      "importance": 0.0536
     },
     {
       "name": "day_of_year_cos",
-      "importance": 0.0476
+      "importance": 0.0456
     },
     {
       "name": "day_of_year_sin",
-      "importance": 0.0404
+      "importance": 0.0406
     },
     {
       "name": "accu_spread",
-      "importance": 0.0386
+      "importance": 0.0399
     }
   ],
   "hyperparameters": {
