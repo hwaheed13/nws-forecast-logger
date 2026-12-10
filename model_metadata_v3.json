@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-10T05:54:58.747087",
+  "trained_on": "2026-12-10T06:05:53.625360",
   "version": "v3_unified_regression",
   "num_days": 1803,
   "num_forecast_days": 508,
@@ -9,52 +9,56 @@
     "end": "2026-12-09"
   },
   "performance": {
-    "cv_mae": 1.11,
-    "cv_bucket_accuracy_1f": 0.2772,
-    "residual_std": 1.62,
+    "cv_mae": 1.13,
+    "cv_bucket_accuracy_1f": 0.2504,
+    "residual_std": 1.63,
     "per_fold_mae": [
-      1.08,
-      1.11,
-      0.89,
       1.09,
-      1.38
+      1.1,
+      0.89,
+      1.12,
+      1.47
     ],
     "per_fold_bucket_acc": [
-      0.3077,
-      0.2467
+      0.274,
+      0.2267
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.439
+      "importance": 0.4761
     },
     {
       "name": "mm_mean",
-      "importance": 0.2729
+      "importance": 0.2814
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0437
+      "importance": 0.0357
+    },
+    {
+      "name": "accu_last",
+      "importance": 0.0005
     },
     {
       "name": "accu_post_9am_delta",
       "importance": 0.0002
     },
     {
+      "name": "atm_dewpoint_mean",
+      "importance": 0.0003
+    },
+    {
       "name": "atm_925mb_temp_max",
-      "importance": 0.0002
+      "importance": 0.0003
     },
     {
       "name": "day_of_year_sin",
       "importance": 0.0002
     },
     {
-      "name": "mm_nbm_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "atm_dewpoint_mean",
+      "name": "mm_gem_max",
       "importance": 0.0002
     },
     {
@@ -62,27 +66,23 @@
       "importance": 0.0002
     },
     {
+      "name": "mm_nbm_max",
+      "importance": 0.0002
+    },
+    {
       "name": "atm_wind_dir_sin",
       "importance": 0.0002
     },
     {
-      "name": "accu_last",
+      "name": "intra_heating_rate_pm",
       "importance": 0.0001
     },
     {
-      "name": "mm_gem_hrdps_max",
-      "importance": 0.0001
-    },
-    {
-      "name": "atm_vs_forecast_diff",
+      "name": "prev_day_high",
       "importance": 0.0001
     },
     {
       "name": "atm_wind_dir_cos",
-      "importance": 0.0001
-    },
-    {
-      "name": "mm_gem_max",
       "importance": 0.0001
     }
   ],
