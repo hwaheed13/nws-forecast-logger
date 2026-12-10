@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-10T06:06:20.429158",
+  "trained_on": "2026-12-10T20:28:19.322980",
   "num_days": 282,
   "date_range": {
     "start": "2026-03-02",
@@ -38,7 +38,7 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 2.1871486898596704,
+  "residual_std": 2.185995933366695,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
@@ -46,17 +46,17 @@
     "cv_temperature_mae": 1.5,
     "cv_bucket_accuracy": 0.234,
     "insample_temperature_mae": 0.96,
-    "insample_bucket_accuracy": 0.3617,
+    "insample_bucket_accuracy": 0.3652,
     "residual_std": 2.19
   },
   "seasonal_performance": {
     "summer": {
       "days": 92,
-      "insample_mae": 0.79
+      "insample_mae": 0.78
     },
     "fall": {
       "days": 90,
-      "insample_mae": 0.92
+      "insample_mae": 0.93
     },
     "winter": {
       "days": 9,
@@ -70,15 +70,15 @@
   "top_features": [
     {
       "name": "accu_trend",
-      "importance": 0.1801
+      "importance": 0.1803
     },
     {
       "name": "month",
-      "importance": 0.1674
+      "importance": 0.1625
     },
     {
       "name": "accu_std",
-      "importance": 0.1405
+      "importance": 0.1454
     },
     {
       "name": "accu_last",
@@ -86,27 +86,27 @@
     },
     {
       "name": "nws_mean",
-      "importance": 0.084
+      "importance": 0.0941
     },
     {
       "name": "nws_accu_mean_diff",
-      "importance": 0.0789
+      "importance": 0.0827
     },
     {
       "name": "accu_mean",
-      "importance": 0.0494
+      "importance": 0.0593
     },
     {
       "name": "day_of_year_sin",
-      "importance": 0.0385
-    },
-    {
-      "name": "rolling_bias_21d",
-      "importance": 0.0264
+      "importance": 0.0386
     },
     {
       "name": "accu_max",
-      "importance": 0.0229
+      "importance": 0.0269
+    },
+    {
+      "name": "nws_last",
+      "importance": 0.0266
     }
   ],
   "hyperparameters": {
