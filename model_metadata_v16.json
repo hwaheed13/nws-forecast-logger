@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-11T22:04:17.992490",
+  "trained_on": "2026-12-12T05:07:09.292004",
   "version": "v16_unified_residual",
   "design": "ONE model, ALL HRRR-anchored labeled rows, ALL features. Predicts (actual_high - HRRR) \u2014 the HRRR error. Inference: final = HRRR + v16_residual.",
   "training_pool": "every row where (actual_high AND mm_hrrr_max) are populated \u2014 multiyear historical + NWS-log + intraday snapshots",
@@ -9,13 +9,13 @@
   "model": "HistGradientBoostingRegressor \u2014 handles per-row missing features natively",
   "v16_regression": {
     "cv_scheme": "date-grouped TimeSeriesSplit (5 folds, whole dates per side)",
-    "cv_mae": 2.2053365952349093,
+    "cv_mae": 2.2228223425362827,
     "cv_mae_target": "residual (actual_high - HRRR)",
-    "cv_bucket_accuracy": 0.30113636363636365,
+    "cv_bucket_accuracy": 0.2954545454545455,
     "cv_bucket_target": "|HRRR + residual \u2212 actual| \u2264 1\u00b0F",
     "residual_std": 3.396007041942441,
     "baseline_mae_hrrr_alone": 2.6933774834437085,
-    "improvement_vs_hrrr_alone": 0.4880408882087992,
+    "improvement_vs_hrrr_alone": 0.4705551409074258,
     "n_features": 179,
     "n_training_rows": 1057
   },
@@ -216,17 +216,17 @@
     ],
     "holdout_n": 176,
     "holdout_coverage_raw": {
-      "0.05": 0.142,
-      "0.1": 0.159,
-      "0.2": 0.301,
+      "0.05": 0.153,
+      "0.1": 0.17,
+      "0.2": 0.256,
       "0.3": 0.398,
-      "0.4": 0.42,
-      "0.5": 0.568,
+      "0.4": 0.403,
+      "0.5": 0.585,
       "0.6": 0.648,
-      "0.7": 0.744,
-      "0.8": 0.812,
-      "0.9": 0.875,
-      "0.95": 0.92
+      "0.7": 0.727,
+      "0.8": 0.79,
+      "0.9": 0.909,
+      "0.95": 0.966
     },
     "holdout_coverage_conformal": {
       "0.05": 0.051,
@@ -242,20 +242,20 @@
       "0.95": 0.949
     },
     "conformal_offsets": {
-      "0.05": -1.022,
-      "0.1": -0.605,
-      "0.2": -0.458,
-      "0.3": -0.434,
-      "0.4": -0.146,
-      "0.5": -0.328,
-      "0.6": -0.374,
-      "0.7": -0.141,
-      "0.8": -0.061,
-      "0.9": 0.386,
-      "0.95": 1.252
+      "0.05": -1.408,
+      "0.1": -0.341,
+      "0.2": -0.424,
+      "0.3": -0.356,
+      "0.4": -0.01,
+      "0.5": -0.391,
+      "0.6": -0.401,
+      "0.7": -0.373,
+      "0.8": 0.137,
+      "0.9": -0.273,
+      "0.95": -0.83
     },
-    "holdout_bucket_argmax_acc": 0.1648,
-    "holdout_bucket_within1_acc": 0.5341
+    "holdout_bucket_argmax_acc": 0.1705,
+    "holdout_bucket_within1_acc": 0.4773
   },
   "top_feature_importances": []
 }
