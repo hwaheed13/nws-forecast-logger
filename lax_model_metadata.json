@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-14T05:48:43.230424",
+  "trained_on": "2026-12-14T06:02:01.435411",
   "num_days": 286,
   "date_range": {
     "start": "2026-03-02",
@@ -38,16 +38,16 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 2.0699874688578737,
+  "residual_std": 2.076884786404002,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
   "model_performance": {
-    "cv_temperature_mae": 1.44,
+    "cv_temperature_mae": 1.45,
     "cv_bucket_accuracy": 0.2681,
     "insample_temperature_mae": 0.96,
-    "insample_bucket_accuracy": 0.3671,
-    "residual_std": 2.07
+    "insample_bucket_accuracy": 0.3776,
+    "residual_std": 2.08
   },
   "seasonal_performance": {
     "summer": {
@@ -70,43 +70,43 @@
   "top_features": [
     {
       "name": "accu_trend",
-      "importance": 0.1632
+      "importance": 0.1644
     },
     {
       "name": "accu_std",
-      "importance": 0.1626
+      "importance": 0.1586
     },
     {
       "name": "month",
-      "importance": 0.156
+      "importance": 0.1582
     },
     {
       "name": "accu_last",
-      "importance": 0.119
+      "importance": 0.1114
     },
     {
       "name": "nws_mean",
-      "importance": 0.0969
+      "importance": 0.0833
     },
     {
       "name": "nws_accu_mean_diff",
-      "importance": 0.0717
+      "importance": 0.0709
     },
     {
       "name": "nws_last",
-      "importance": 0.0271
+      "importance": 0.0267
     },
     {
       "name": "day_of_year_sin",
-      "importance": 0.026
+      "importance": 0.0245
     },
     {
       "name": "day_of_year_cos",
-      "importance": 0.0252
+      "importance": 0.0239
     },
     {
-      "name": "accu_mean",
-      "importance": 0.021
+      "name": "nws_max",
+      "importance": 0.0238
     }
   ],
   "hyperparameters": {
