@@ -181,6 +181,8 @@ def _log_day_before(csv_path: str) -> pd.Series:
         df = df[df["forecast_or_actual"] == "forecast"]
     df = df[df["predicted_high"].notna() & df["timestamp"].notna()].copy()
     df["ts"] = pd.to_datetime(df["timestamp"].str.strip().str[:19], errors="coerce")
+    if "source" in df:      # AccuWeather rows stamped before 4 AM were logged against the wrong day
+        df = df[~((df["source"] == "AccuWeather") & (df["ts"].dt.hour < 4))]
     df["td"] = pd.to_datetime(df["target_date"].str[:10], errors="coerce")
     df["v"] = pd.to_numeric(df["predicted_high"], errors="coerce")
     df = df.dropna(subset=["ts", "td", "v"])

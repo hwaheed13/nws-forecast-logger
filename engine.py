@@ -61,6 +61,16 @@ LOG_COLS = ["ts_utc", "city", "target_date", "lead", "version", "point_f", "pick
 
 # ───────────────────────── collect ─────────────────────────
 
+def overnight_accu_row(r: dict) -> bool:
+    """AccuWeather rows stamped before 4 AM were logged against the wrong day
+    (see accuweather_logger.py, fixed 2026-12-14). The log is append-only, so
+    they stay in it; nothing should read them."""
+    if (r.get("source") or "") != "AccuWeather":
+        return False
+    ts = (r.get("timestamp") or "").strip()
+    return len(ts) >= 13 and ts[11:13].isdigit() and int(ts[11:13]) < 4
+
+
 def latest_forecast(csv_path: str, target_date: str) -> Optional[float]:
     """Newest logged forecast for target_date (the logs are append-only)."""
     p = Path(csv_path)
@@ -72,6 +82,8 @@ def latest_forecast(csv_path: str, target_date: str) -> Optional[float]:
             if r.get("forecast_or_actual", "forecast") != "forecast":
                 continue
             if (r.get("target_date") or "")[:10] != target_date or not r.get("predicted_high"):
+                continue
+            if overnight_accu_row(r):
                 continue
             try:
                 best = float(r["predicted_high"])       # later rows overwrite earlier ones

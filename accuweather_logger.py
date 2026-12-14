@@ -21,7 +21,9 @@ print(f"[Accu logger] city={_args.city} CSV_PATH={CSV_PATH}", file=sys.stderr)
 
 ACCU_API_KEY = os.environ.get("ACCU_API_KEY")
 ACCU_LOCATION_KEY = os.environ.get(_CFG["accu_location_key_env"])  # env var name from city config
-TZ_NAME = os.environ.get("TZ", _CFG["timezone"])
+# Always the CITY's timezone. The workflows export TZ=America/New_York for
+# the whole job, which made the Los Angeles logger keep Eastern dates.
+TZ_NAME = _CFG["timezone"]
 
 if not ACCU_API_KEY or not ACCU_LOCATION_KEY:
     print(f"accuweather_logger: Missing ACCU_API_KEY or {_CFG['accu_location_key_env']} env vars", file=sys.stderr)
@@ -112,48 +114,55 @@ def row_for(day_obj, offset):
         "AccuWeather",
     ]
 
+def last_logged_high(csv_path, target_iso, source="AccuWeather"):
+    """The most recent value logged for this target date (None if none)."""
+    last = None
+    try:
+        with open(csv_path, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if ((row.get("target_date") or "").strip() == target_iso
+                        and (row.get("forecast_or_actual") or "").lower() == "forecast"
+                        and (row.get("source") or "") == source):
+                    try:
+                        last = int(float((row.get("predicted_high") or "").strip()))
+                    except ValueError:
+                        pass
+    except FileNotFoundError:
+        pass
+    return last
+
+
 def rows_for_today_and_tomorrow():
+    """One row per target date whose forecast CHANGED since the last log.
+
+    Two fixes (2026-12-14):
+    - Each forecast goes to the date AccuWeather stamps on it, never by its
+      position in the list: until about 4 AM the first entry is still yesterday.
+    - "Changed" means different from the LAST logged value. The old check was
+      "never logged before", so 50 → 51 → 50 lost the return to 50 and the
+      latest logged value stayed wrong.
+    """
     now = now_local()
-    daily = fetch_accuweather().get("DailyForecasts", [])
+    today_str, tomorrow_str = iso_date(now), iso_date(now + datetime.timedelta(days=1))
     rows = []
-
-    # --- D0 (today) ---
-    today_str = iso_date(now)
-    max_f_today = daily[0].get("Temperature", {}).get("Maximum", {}).get("Value")
-    try:
-        max_f_today = int(round(float(max_f_today)))
-    except Exception:
-        max_f_today = ""
-
-    already_highs_today = existing_highs(CSV_PATH, today_str, "AccuWeather")
-
-    if (
-        not is_after_6pm_local(now)
-        and not actual_already_logged(CSV_PATH, today_str)
-        and max_f_today != ""
-        and max_f_today not in already_highs_today
-    ):
-        print(f"Appending new D0 forecast {max_f_today} for {today_str}")
-        rows.append(row_for(daily[0], 0))
-    else:
-        print(f"Skipped D0 {today_str}, max={max_f_today}, already={already_highs_today}")
-
-    # --- D1 (tomorrow) ---
-    tomorrow_str = iso_date(now + datetime.timedelta(days=1))
-    max_f_tomorrow = daily[1].get("Temperature", {}).get("Maximum", {}).get("Value")
-    try:
-        max_f_tomorrow = int(round(float(max_f_tomorrow)))
-    except Exception:
-        max_f_tomorrow = ""
-
-    already_highs_tomorrow = existing_highs(CSV_PATH, tomorrow_str, "AccuWeather")
-
-    if max_f_tomorrow != "" and max_f_tomorrow not in already_highs_tomorrow:
-        print(f"Appending new D1 forecast {max_f_tomorrow} for {tomorrow_str}")
-        rows.append(row_for(daily[1], 1))
-    else:
-        print(f"Skipped D1 {tomorrow_str}, max={max_f_tomorrow}, already={already_highs_tomorrow}")
-
+    for day in fetch_accuweather().get("DailyForecasts", []):
+        target = str(day.get("Date") or "")[:10]
+        if target not in (today_str, tomorrow_str):
+            continue
+        offset = 0 if target == today_str else 1
+        row = row_for(day, offset)
+        max_f = row[4]
+        if max_f == "":
+            continue
+        if offset == 0 and (is_after_6pm_local(now) or actual_already_logged(CSV_PATH, today_str)):
+            print(f"Skipped D0 {today_str}: day is closing or settled")
+            continue
+        last = last_logged_high(CSV_PATH, target)
+        if last == max_f:
+            print(f"Unchanged {target}: {max_f}")
+            continue
+        print(f"Appending {target}: {max_f} (was {last})")
+        rows.append(row)
     return rows
 
 def append_rows(csv_path, rows):

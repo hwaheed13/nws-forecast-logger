@@ -92,6 +92,18 @@ page beside a 48° reading. Then the settled card called it "locked on".
   and the Kalshi market made the same switch (46–47° at 73¢). `market_test.py`
   runs nightly and publishes `*market_test.json`; it currently says BEHIND.
 
+**OVERNIGHT BUG (found 2026-12-14, caused by running the loggers 24h).**
+Both AccuWeather writers took the forecast list BY POSITION. Until ~4 AM the
+first entry is still yesterday, so from midnight to 4 AM yesterday's high was
+logged as today's forecast and fed to the model (Dec 14: 56 instead of 62 →
+pick dropped a bucket at 00:08, recovered at 04:09). The old cron skipped
+those hours; the ticker does not. Fixed: forecasts are assigned by the `Date`
+AccuWeather stamps on them; "changed" means different from the LAST logged
+value (the old set-membership check lost 50 → 51 → 50); the LAX logger uses
+the city's timezone, not the job's `TZ`. Rows stamped before 4 AM stay in the
+append-only logs and every reader skips them (`engine.overnight_accu_row`).
+The same-day model now runs from 1 AM, so there is no 5 AM handover jump.
+
 **Kalshi structure rules (2026-12 fixes — do not regress):**
 - Bucket labels come from `strike_type`/`floor_strike`/`cap_strike`
   (`_kalshi_bucket_from_market`). Kalshi nulled `subtitle`; the title fallback

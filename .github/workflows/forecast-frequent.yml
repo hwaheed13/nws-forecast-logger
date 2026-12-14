@@ -131,35 +131,23 @@ jobs:
 
           new_highs, details = {}, {}
 
-          # Today (D0) - only fetch if not frozen and after 4 AM ET
-          # Since we skip midnight-4AM in the schedule, this should always be safe
-          if not freeze_today:
-              try:
-                  d0 = fetch_daily_1day()
-                  mx = (((d0 or {}).get("Temperature") or {}).get("Maximum") or {}).get("Value")
-                  phrase = ((d0 or {}).get("Day") or {}).get("IconPhrase","")
-                  if mx is not None:
-                      new_highs[today_iso] = int(round(float(mx)))
-                      details[today_iso] = phrase
-                      print(f"[Accu] D0 fetched: {new_highs[today_iso]}°F for {today_iso}")
-              except Exception as e:
-                  print(f"[Accu] D0 fetch failed: {e}", file=sys.stderr)
-
-          # Tomorrow (D1) - always safe to fetch
+          # Assign each forecast to the date AccuWeather itself stamps on it —
+          # never by position. Until about 4 AM the first entry is still
+          # YESTERDAY: logging it as "today" fed yesterday's high into the
+          # model every night as today's forecast (Dec 14: 56 instead of 62),
+          # which dropped the pick a bucket from midnight to 4 AM.
           try:
-              five = fetch_daily_5day()
-              if len(five) > 1:
-                  d1 = five[1]
-                  mx = (((d1 or {}).get("Temperature") or {}).get("Maximum") or {}).get("Value")
-                  phrase = ((d1 or {}).get("Day") or {}).get("IconPhrase","")
-                  if mx is not None:
-                      new_highs[tomorrow_iso] = int(round(float(mx)))
-                      details[tomorrow_iso] = phrase
-                      print(f"[Accu] D1 fetched: {new_highs[tomorrow_iso]}°F for {tomorrow_iso}")
-              else:
-                  print(f"[Accu] Warning: 5-day forecast has only {len(five)} days", file=sys.stderr)
+              for day in fetch_daily_5day():
+                  iso = str((day or {}).get("Date") or "")[:10]
+                  mx = (((day or {}).get("Temperature") or {}).get("Maximum") or {}).get("Value")
+                  if iso in (today_iso, tomorrow_iso) and mx is not None:
+                      if iso == today_iso and freeze_today:
+                          continue
+                      new_highs[iso] = int(round(float(mx)))
+                      details[iso] = ((day or {}).get("Day") or {}).get("IconPhrase", "")
+                      print(f"[Accu] fetched: {new_highs[iso]}°F for {iso}")
           except Exception as e:
-              print(f"[Accu] D1 fetch failed: {e}", file=sys.stderr)
+              print(f"[Accu] fetch failed: {e}", file=sys.stderr)
 
           targets = [iso for iso in [today_iso, tomorrow_iso] if (iso != today_iso or not freeze_today)]
           print(f"[Accu] Processing targets: {targets}")

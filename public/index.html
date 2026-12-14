@@ -1088,6 +1088,7 @@ const fin = w.production_ml_final;
       const pick = (text, tz) => { const out = { fc: {}, actual: {} };
         for (const r of parseCSV(text).slice(1)) { if (r.length < 5) continue;
           if (r[2] === "actual") { if (r[7]) out.actual[r[6] || r[1]] = Number(r[7]); continue; }
+          if (r[10] === "AccuWeather" && +r[0].trim().slice(11, 13) < 4) continue;      // logged against the wrong day before the 2026-12-14 fix
           const t = parseWall(r[0].trim(), tz), v = Number(r[4]); if (t == null || !r[4] || !Number.isFinite(v)) continue;
           (out.fc[r[1].slice(0, 10)] ||= []).push({ t, v }); }
         return out; };

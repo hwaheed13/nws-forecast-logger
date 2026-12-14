@@ -59,7 +59,11 @@ VERSION = "v17_intraday"
 STATIONS = {"nyc": ("NYC", -5), "lax": ("LAX", -8)}
 IEM_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 HISTORY_START = date(2024, 1, 19)
-HOURS = list(range(5, 24))            # checkpoints (local standard hour)
+# Checkpoints (local standard hour). From 1 AM, not 5: the day-before model
+# used to hold the page until 5 AM with no floor from what the station had
+# already read, then hand over with a jump (Dec 11: 49–50 → 51–52 at 5:08 AM
+# on no new information). One model now owns the whole day.
+HOURS = list(range(1, 24))
 FEATURES = ["h", "P", "sd", "mx", "mxhr", "has6", "now", "mx_P", "now_P", "r1", "r3",
             "drop", "mn", "dew", "wspd", "sky", "wsin", "wcos", "mxh", "s", "c",
             # the day-before hourly forecast curve vs what is actually happening
@@ -344,7 +348,7 @@ def day_features(g: pd.DataFrame, h: float, P: float, sd: float, doy: int,
                  curve: Optional[pd.Series] = None, dsm: Optional[pd.DataFrame] = None) -> Optional[dict]:
     """Features from one day's observations up to local-standard hour h."""
     a = g[g["hr"] <= h]
-    if len(a) < max(3, h * 0.6):                   # too many missing reports
+    if len(a) < max(1, int(h * 0.6)):              # too many missing reports
         return None
     last = a.iloc[-1]
 
