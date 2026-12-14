@@ -88,6 +88,14 @@ page beside a 48° reading. Then the settled card called it "locked on".
 - Dashboard: a pick below what the station has already read is struck through
   ("Overtaken"); settled days say "Wavered" / "Late" / "Missed" / "Right all
   day" — leaving the winning bucket is a failure even if it came back.
+- Replay (366 days): the model's midday confidence is honest (said 70%, won
+  70–74%), so the Dec 12 switch was a real ~1-in-4 miss, not a broken model.
+  But one switch in three abandons the winner, so `SWITCH_MARGIN` is now 20
+  points (wavered days 34% → 24% NYC, 30% → 18% LAX, same time on the winner),
+  and no bucket shows above 75% before the DSM / 4 PM (`CONFIDENCE_CAP`).
+  A 20-point bar would NOT have stopped Dec 12 (the lead was 22).
+- The dashboard headline is Kalshi's favourite whenever `market_test.json`
+  says "behind"; the model is shown beside it as a second opinion.
 - NOT fixed: the 1:09 PM switch itself. At that hour ~30% of calls are wrong,
   and the Kalshi market made the same switch (46–47° at 73¢). `market_test.py`
   runs nightly and publishes `*market_test.json`; it currently says BEHIND.

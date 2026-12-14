@@ -62,3 +62,15 @@ def test_publish_without_a_listed_market_uses_the_degree_label(monkeypatch):
     row = {**ROW, "pick": None, "pick_prob": None, "runner_up": None, "runner_up_prob": None, "prices": None}
     engine.publish(row)
     assert calls[0]["ml_bucket"] == "55-56" and calls[0]["ml_confidence"] == 0.23
+
+
+def test_confidence_cap_keeps_a_distribution():
+    capped = engine.cap_confidence({"46-47": 0.88, "48-49": 0.10, "50-51": 0.02}, 0.75)
+    assert capped["46-47"] == 0.75 and abs(sum(capped.values()) - 1.0) < 1e-3
+    assert capped["48-49"] > 0.10 and abs(capped["48-49"] / capped["50-51"] - 5) < 0.05    # shared in proportion
+    same = {"46-47": 0.6, "48-49": 0.4}
+    assert engine.cap_confidence(same, 0.75) is same
+
+
+def test_a_switch_needs_a_twenty_point_lead():
+    assert engine.SWITCH_MARGIN == 0.20

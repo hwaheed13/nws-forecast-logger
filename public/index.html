@@ -693,28 +693,37 @@
         const lead = buckets[0].unopened ? null : [...buckets].sort((x, y) => (y.price || 0) - (x.price || 0))[0];
         const agree = lead && bucketKey(lead) === bucketKey(buckets[top]);
         const mt = state.mtest, mrec = mt && mt.disagree_market_right != null ? ` When they have disagreed, the market was right <b>${pct(mt.disagree_market_right)}</b> of the time.` : "";
-        const mline = buckets[0].unopened ? `Kalshi has not opened this market yet`
-          : lead ? `Kalshi favours <b>${esc(bucketShort(lead))}</b> at ${Math.round((lead.price || 0) * 100)}¢ — ${agree ? `<span class="agree">same as the model</span>` : `<span class="differ">the model disagrees.</span>${mrec}`}` : "";
+        // While the market test says the model is behind, the headline is the
+        // bucket that has actually been right most often: Kalshi's favourite.
+        // The model is shown beside it as a second opinion.
+        const useMarket = !!(lead && !shift && mt && mt.verdict === "behind");
+        const showIdx = useMarket ? buckets.indexOf(lead) : top;
+        const modelTxt = `${esc(bucketShort(buckets[top]))} at ${Math.round(p[top] * 100)}%`;
+        const mline = buckets[0].unopened ? `Kalshi has not opened this market yet — this is the model's call`
+          : !lead ? ""
+          : useMarket ? (agree ? `Kalshi's favourite, and <span class="agree">our model agrees</span> (${modelTxt}).`
+                               : `Kalshi's favourite. <span class="differ">Our model disagrees:</span> <b>${modelTxt}</b>.${mrec}`)
+          : `Kalshi favours <b>${esc(bucketShort(lead))}</b> at ${Math.round((lead.price || 0) * 100)}¢ — ${agree ? `<span class="agree">same as the model</span>` : `<span class="differ">the model disagrees.</span>${mrec}`}`;
         // The pick only moves when another bucket leads it clearly. Say so when one is level or just ahead.
         const bestI = has ? p.indexOf(Math.max(...p)) : top;
-        const close = has && bestI !== top ? `<div class="mline" style="margin-top:-12px"><span class="differ">Too close to call:</span> ${esc(bucketShort(buckets[bestI]))} is at ${Math.round(p[bestI] * 100)}%. The pick changes only when another bucket leads by 10 points.</div>` : "";
+        const close = has && bestI !== top && !useMarket ? `<div class="mline" style="margin-top:-12px"><span class="differ">Too close to call:</span> ${esc(bucketShort(buckets[bestI]))} is at ${Math.round(p[bestI] * 100)}%. The pick changes only when another bucket leads by 20 points.</div>` : "";
         // The page has the live thermometer. A pick below what the station has
         // already read is dead, whatever the last model run said (2026-12-12:
         // "74% likely 46–47°" sat beside a 48° reading for 17 minutes).
         const oh = isToday ? obsHigh() : null, live = isToday ? Math.max(oh ? oh.v : -99, state.now?.currentF ?? -99, state.six?.value ?? -99) : -99;
-        const pickHi = buckets[top].hi;
+        const pickHi = buckets[showIdx].hi;
         if (live > -99 && pickHi != null && roundHalfUp(live - 0.3) > pickHi) {
           const fb = buckets.find((b) => inBucket(b, roundHalfUp(live - 0.3)));
           outcome = `<div class="outcome l"><b>Overtaken.</b> The station has already read <b>${deg(live, 1)}</b>, above this pick. The high is now at least <b>${fb ? esc(bucketText(fb)) : deg(live)}</b>; the model catches up on its next run (within five minutes).</div>`;
           el.classList.add("dead");
         } else el.classList.remove("dead");
         const intraLine = (() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const bh = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return bh.open_bucket_hit == null ? "" : `<p>Updated with today's station readings. At this hour, with the high still to come, it has been right <b>${pct(bh.open_bucket_hit)}</b> of the time.</p>`; })();
-        body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>likely</span></div>` : ""}</div>
+        body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[showIdx]))}</div>${useMarket ? `<div class="conf"><b>${Math.round((lead.price || 0) * 100)}%</b><span>market odds</span></div>` : has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>likely</span></div>` : ""}</div>
           ${mline ? `<div class="mline">${mline}</div>` : ""}${close}
           <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
             ${buckets.map((b, i) => { const edge = has && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
-              return `<div class="row${i === top ? " top" : ""}" role="row"><span class="lab">${esc(bucketShort(b))}</span>
+              return `<div class="row${i === showIdx ? " top" : ""}" role="row"><span class="lab">${esc(bucketShort(b))}</span>
                 <span class="track"><span class="bar" style="width:${(p[i] / max * 100).toFixed(1)}%"></span>${b.price != null ? `<span class="tick" style="left:${(b.price / max * 100).toFixed(1)}%"></span>` : ""}</span>
                 <span class="num">${has ? Math.round(p[i] * 100) + "%" : "—"}</span><span class="num mkt">${b.price != null ? Math.round(b.price * 100) + "¢" : "—"}</span>
                 <span class="edge ${edge > 2 ? "pos" : edge < -2 ? "neg" : ""}">${edge == null ? "" : (edge > 0 ? "+" : "") + edge}</span></div>`; }).join("")}

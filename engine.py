@@ -145,6 +145,17 @@ def align(probs_1f: dict[str, float], market: list[dict]) -> dict[str, float]:
             for b in market}
 
 
+def cap_confidence(aligned: dict[str, float], cap: float) -> dict[str, float]:
+    """Hold the top bucket at `cap`, handing the excess to the others in proportion."""
+    top = max(aligned, key=aligned.get)
+    if aligned[top] <= cap:
+        return aligned
+    rest = sum(v for k, v in aligned.items() if k != top)
+    extra = aligned[top] - cap
+    return {k: (cap if k == top else round(v + (extra * v / rest if rest > 0 else extra / max(len(aligned) - 1, 1)), 4))
+            for k, v in aligned.items()}
+
+
 def predict_day(city: str, target_date: str, is_today: bool) -> Optional[dict]:
     cfg = get_city_config(city)
     nws = latest_forecast(cfg["nws_csv"], target_date)
@@ -169,6 +180,8 @@ def predict_day(city: str, target_date: str, is_today: bool) -> Optional[dict]:
     market = kalshi_market(city, target_date)
     if market:
         aligned = align(best["bucket_probs_1f"], market)
+        if lead == "same_day" and best.get("dsm_max") is None and best.get("hour_lst", 24) < 16:
+            aligned = cap_confidence(aligned, CONFIDENCE_CAP)
         ranked = sorted(aligned.items(), key=lambda kv: -kv[1])
         trading = any((b["price"] or 0) > 0 for b in market)
         prices = {b["label"]: b["price"] for b in market} if trading else {}
@@ -265,7 +278,16 @@ def publish(row: dict) -> str:
 
 # ───────────────────────── record ─────────────────────────
 
-SWITCH_MARGIN = 0.10          # probability lead a new bucket needs before the pick changes
+# Probability lead a new bucket needs before the pick changes. Replayed over a
+# year of days: at 10 points the pick left the winning bucket and came back on
+# 34% of New York days (30% in LA); at 20 points that falls to 24% (18%) with
+# the same share of the day spent on the winner. One switch in three abandons
+# the winner, so a switch has to be earned.
+SWITCH_MARGIN = 0.20
+# While the high is still to come the model's 80–90% calls only won 65–75% of
+# the time in replay. Until the station's own running maximum (DSM) is in, or
+# 4 PM standard time, no bucket is shown above this.
+CONFIDENCE_CAP = 0.75
 TIMELINE_DAYS = 4
 
 
