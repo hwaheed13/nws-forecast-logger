@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-14T05:21:42.015634",
+  "trained_on": "2026-12-14T05:49:16.355619",
   "version": "v3_unified_regression",
   "num_days": 1807,
   "num_forecast_days": 286,
@@ -9,44 +9,44 @@
     "end": "2026-12-13"
   },
   "performance": {
-    "cv_mae": 1.05,
-    "cv_bucket_accuracy_1f": 0.3531,
-    "residual_std": 1.42,
+    "cv_mae": 1.06,
+    "cv_bucket_accuracy_1f": 0.3147,
+    "residual_std": 1.43,
     "per_fold_mae": [
       1.71,
       0.89,
       0.88,
       0.79,
-      1.0
+      1.05
     ],
     "per_fold_bucket_acc": [
-      0.3531
+      0.3147
     ]
   },
   "top_features": [
     {
-      "name": "mm_hrrr_max",
-      "importance": 0.5587
+      "name": "atm_predicted_high",
+      "importance": 0.5589
     },
     {
-      "name": "atm_predicted_high",
-      "importance": 0.4909
+      "name": "mm_hrrr_max",
+      "importance": 0.4629
     },
     {
       "name": "mm_mean",
-      "importance": 0.0026
+      "importance": 0.0024
     },
     {
       "name": "mm_icon_max",
-      "importance": 0.0013
-    },
-    {
-      "name": "atm_temp_range",
-      "importance": 0.0009
+      "importance": 0.0017
     },
     {
       "name": "atm_overnight_min",
-      "importance": 0.0009
+      "importance": 0.0012
+    },
+    {
+      "name": "atm_temp_range",
+      "importance": 0.0006
     },
     {
       "name": "day_of_year_sin",
@@ -54,10 +54,14 @@
     },
     {
       "name": "prev_day_high",
+      "importance": 0.0005
+    },
+    {
+      "name": "intra_temp_9am",
       "importance": 0.0004
     },
     {
-      "name": "atm_pressure_mean",
+      "name": "atm_wind_dir_cos",
       "importance": 0.0004
     },
     {
@@ -65,27 +69,15 @@
       "importance": 0.0004
     },
     {
-      "name": "mm_ecmwf_gfs_diff",
-      "importance": 0.0004
-    },
-    {
-      "name": "mm_gem_max",
-      "importance": 0.0004
-    },
-    {
-      "name": "atm_wind_dir_sin",
-      "importance": 0.0004
-    },
-    {
-      "name": "atm_bl_height_max",
-      "importance": 0.0004
-    },
-    {
-      "name": "atm_humidity_mean",
+      "name": "atm_wind_mean",
       "importance": 0.0003
     },
     {
-      "name": "mm_gem_max",
+      "name": "day_of_year_cos",
+      "importance": 0.0003
+    },
+    {
+      "name": "atm_bl_height_max",
       "importance": 0.0003
     },
     {
