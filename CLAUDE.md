@@ -76,6 +76,22 @@ almost certainly using 5-minute station data the model does not have. Any
 "edge" shown on the dashboard is a disagreement with a better-informed
 market until this test says otherwise. Re-run it before claiming an edge.
 
+**2026-12-12 FAILURE (NYC) — and what changed on 12-14.** The model held the
+right bucket (48–49°) from the day before, switched to 46–47° at 1:09 PM, the
+high of 48° was set at 1:52 PM, and it did not switch back until 2:09 PM —
+17 minutes after the station reported 48°, with "74% likely 46–47°" on the
+page beside a 48° reading. Then the settled card called it "locked on".
+- Latency: the IEM feed showed every HH:51 report ~18 min late. Live obs now
+  come from aviationweather.gov first (`fetch_awc`), IEM as backup, and
+  `engine-fast.yml` publishes every 5 minutes, timed for HH:54.
+- Floor: probabilities are floored at the precise observed max with no slack.
+- Dashboard: a pick below what the station has already read is struck through
+  ("Overtaken"); settled days say "Wavered" / "Late" / "Missed" / "Right all
+  day" — leaving the winning bucket is a failure even if it came back.
+- NOT fixed: the 1:09 PM switch itself. At that hour ~30% of calls are wrong,
+  and the Kalshi market made the same switch (46–47° at 73¢). `market_test.py`
+  runs nightly and publishes `*market_test.json`; it currently says BEHIND.
+
 **Kalshi structure rules (2026-12 fixes — do not regress):**
 - Bucket labels come from `strike_type`/`floor_strike`/`cap_strike`
   (`_kalshi_bucket_from_market`). Kalshi nulled `subtitle`; the title fallback
@@ -157,6 +173,8 @@ market until this test says otherwise. Re-run it before claiming an edge.
   walk-forward gate, live predict. Tests: `tests/test_consensus_model.py`.
 - `intraday_model.py` — same-day model on hourly station reports. Tests:
   `tests/test_intraday_model.py`.
+- `market_test.py` — model vs the Kalshi price on the same days and hours;
+  runs inside `intraday_model.train`, caches candles in `*kalshi_candles.csv`.
 - `engine.py` — THE PUBLISHER (2026-12-02): collect → predict → Kalshi map →
   publish, ~300 lines. `python engine.py --publish` runs after
   `prediction_writer` in every workflow and overwrites the decision fields in
@@ -179,6 +197,8 @@ market until this test says otherwise. Re-run it before claiming an edge.
 
 ## Workflow scheduling
 
+- `engine-fast.yml` — lean predict-and-publish, dispatched by the ticker every
+  5 minutes (minutes ending 4 and 9); commits nothing.
 - `ticker.yml` (2026-12-02) — THE CLOCK. GitHub throttled the `*/10` cron to
   ~3 runs/day and started the 05:00 UTC retrain 9–18h late. One long job now
   dispatches `forecast-frequent` every 10 minutes and the two retrains at

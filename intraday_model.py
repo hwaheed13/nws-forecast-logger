@@ -285,6 +285,61 @@ def curve_features(row: Optional[pd.Series], h: float) -> dict:
             "fc_sol_rem": float(np.nansum(R)) if np.isfinite(R).any() else np.nan}
 
 
+AWC_URL = "https://aviationweather.gov/api/data/metar"
+
+
+def fetch_awc(city: str, hours: int = 30) -> pd.DataFrame:
+    """The same METARs from aviationweather.gov, which publishes each report
+    within a minute or two. The IEM feed showed every HH:51 report about 18
+    minutes late (first seen on the HH+1:09 run); on 2026-12-12 that left a
+    wrong pick on the page for 17 minutes after the station had read 48°F."""
+    st, off = STATIONS[city]
+    url = f"{AWC_URL}?ids=K{st}&hours={hours}&format=json"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "forecast-logger"}), timeout=20) as r:
+        data = json.loads(r.read().decode("utf-8") or "[]")
+    rows = []
+    for x in data:
+        raw = x.get("rawOb") or ""
+        t_prec, mx6 = parse_metar(raw)
+        temp = t_prec if pd.notna(t_prec) else (x["temp"] * 9 / 5 + 32 if x.get("temp") is not None else np.nan)
+        if pd.isna(temp) or not x.get("obsTime"):
+            continue
+        t = datetime.utcfromtimestamp(int(x["obsTime"])) + timedelta(hours=off)
+        sky = re.search(r"\b(CLR|SKC|FEW|SCT|BKN|OVC|VV)\d*", raw.split(" RMK ")[0])
+        wdir = x.get("wdir")
+        rows.append({"t": pd.Timestamp(t).floor("min"), "tmpf": float(temp),
+                     "dwpf": x["dewp"] * 9 / 5 + 32 if x.get("dewp") is not None else np.nan,
+                     "sknt": float(x["wspd"]) if x.get("wspd") is not None else np.nan,
+                     "drct": float(wdir) if isinstance(wdir, (int, float)) else np.nan,
+                     "sky": SKY.get(sky.group(1), np.nan) if sky else np.nan, "mx6": mx6})
+    o = pd.DataFrame(rows, columns=["t", "tmpf", "dwpf", "sknt", "drct", "sky", "mx6"])
+    if len(o):
+        o = o.drop_duplicates("t").sort_values("t")
+        o["date"] = o["t"].dt.normalize()
+        o["hr"] = o["t"].dt.hour + o["t"].dt.minute / 60.0
+    return o
+
+
+def fetch_live_obs(city: str, target: date) -> pd.DataFrame:
+    """Every report available right now for the target day: the fast feed
+    first, the archive feed as backup, merged. Raises only if both fail."""
+    frames, errors = [], []
+    for name, fn in (("awc", lambda: fetch_awc(city)),
+                     ("iem", lambda: fetch_obs(city, target, target + timedelta(days=1), tries=2))):
+        try:
+            f = fn()
+            if len(f):
+                frames.append(f.assign(t=f["t"].dt.floor("min")))
+        except Exception as e:
+            errors.append(f"{name}: {e}")
+    if not frames:
+        raise RuntimeError("no live observations — " + "; ".join(errors))
+    o = pd.concat(frames).drop_duplicates("t", keep="first").sort_values("t")
+    o["date"] = o["t"].dt.normalize()
+    o["hr"] = o["t"].dt.hour + o["t"].dt.minute / 60.0
+    return o
+
+
 def day_features(g: pd.DataFrame, h: float, P: float, sd: float, doy: int,
                  curve: Optional[pd.Series] = None, dsm: Optional[pd.DataFrame] = None) -> Optional[dict]:
     """Features from one day's observations up to local-standard hour h."""
@@ -523,6 +578,12 @@ def train(city: str) -> Optional[dict]:
             right_share.append(float(ok[trading.values].mean()))
     locked_by_hour = [{"hour": h, "locked": round(float(np.mean(v)), 3)} for h, v in locked.items() if len(v) >= 60]
 
+    try:                                           # the test that counts: model vs the Kalshi price
+        import market_test
+        market_test.evaluate(city, T, STATIONS[city][1], int_probs)
+    except Exception as e:
+        print(f"⚠️ [{city}] market test skipped: {e}")
+
     model = _fit(D)
     bundle = {"version": VERSION, "city": city, "model": model, "resid": resid,
               "trained_on": datetime.utcnow().isoformat() + "Z"}
@@ -575,7 +636,10 @@ def int_probs(resid: list[float], center: float, floor_f: float, width: int = 10
         return float(np.mean(0.5 * (1.0 + np.vectorize(math.erf)(u / math.sqrt(2)))))
 
     c = int(math.floor(center + 0.5))
-    lo = int(math.floor(floor_f + 0.5)) - 1        # the report rounds; allow one degree of slack
+    # The station's readings are precise to 0.1°C and the climate report is in
+    # whole °F, so once the station has read 48.0 the official high cannot be
+    # 47. (The old one-degree slack let a 46–47 pick stand beside a 48 reading.)
+    lo = int(math.floor(floor_f - 0.3 + 0.5))
     p = {t: cdf(t + 0.5) - cdf(t - 0.5) for t in range(c - width, c + width + 1) if t >= lo}
     tot = sum(p.values()) or 1.0
     p = {t: v / tot for t, v in p.items() if v / tot > 5e-4}
@@ -598,7 +662,7 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
     if h < HOURS[0]:
         return None
     if obs is None:
-        obs = fetch_obs(city, target, target + timedelta(days=1), tries=2)
+        obs = fetch_live_obs(city, target)
     g = obs[obs["date"] == pd.Timestamp(target)]
     crow = None
     try:                                           # optional: the model tolerates a missing curve

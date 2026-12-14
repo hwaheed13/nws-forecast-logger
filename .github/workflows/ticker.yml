@@ -1,4 +1,4 @@
-name: Ticker (reliable 10-minute trigger)
+name: Ticker (reliable 5-minute trigger)
 
 # WHY: GitHub throttles scheduled workflows on this repo. "Every 10 minutes"
 # was really ~3 runs a day, and the 05:00 UTC retrain started 9–18 hours late.
@@ -41,12 +41,18 @@ jobs:
           end=$((SECONDS + 340 * 60))
           retrained=""
           while [ $SECONDS -lt $end ]; do
-            started=$SECONDS
-            gh workflow run forecast-frequent.yml --ref main || echo "::warning::forecast dispatch failed"
-            # The logger captures the official high (climate report). Its own
-            # cron is throttled too — Dec 3's high was not logged until the next
-            # morning. Run it at the top of every hour.
-            if [ "$(date -u +%M)" -lt 10 ]; then
+            # Wake on minutes ending in 4 and 9. The station reports at HH:51
+            # and the fast feed has it by about HH:53, so the HH:54 tick is the
+            # first run that can see it.
+            now=$(date -u +%s); wait=$(( (300 - (now - 240) % 300) % 300 ))
+            sleep "$wait"
+            minute=$((10#$(date -u +%M)))
+            gh workflow run engine-fast.yml --ref main || echo "::warning::engine-fast dispatch failed"
+            if [ $((minute % 10)) -eq 9 ]; then
+              gh workflow run forecast-frequent.yml --ref main || echo "::warning::forecast dispatch failed"
+            fi
+            # The logger captures the official high (climate report). Run it hourly.
+            if [ "$minute" -eq 4 ]; then
               gh workflow run logger.yml --ref main || echo "::warning::logger dispatch failed"
             fi
             # Nightly retrain at 05:00 UTC, once per UTC day, on time.
@@ -57,7 +63,7 @@ jobs:
               gh workflow run retrain-model.yml --ref main || echo "::warning::retrain dispatch failed"
               retrained="$today"
             fi
-            sleep $((600 - (SECONDS - started)))
+            sleep 61
           done
           # Hand over before the job limit. The hourly watchdog covers a failed hand-over.
           gh workflow run ticker.yml --ref main || echo "::warning::self re-dispatch failed"

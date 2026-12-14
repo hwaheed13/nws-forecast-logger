@@ -310,7 +310,7 @@ def append(city: str, rows: list[dict]) -> None:
             w.writerow({c: ("" if r.get(c) is None else r.get(c)) for c in LOG_COLS})
 
 
-def run(city: str, dry_run: bool = False, publish_rows: bool = False) -> list[dict]:
+def run(city: str, dry_run: bool = False, publish_rows: bool = False, log_rows: bool = True) -> list[dict]:
     today = intraday_model.lst_now(city).date()          # the climate-report day
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     rows = []
@@ -329,8 +329,9 @@ def run(city: str, dry_run: bool = False, publish_rows: bool = False) -> list[di
               f"{r.get('pick') or 'market not listed'}"
               + (f" ({r['pick_prob']:.0%}" + (f" vs {r['market_price_of_pick']:.0%} market" if r.get("market_price_of_pick") is not None else "") + ")" if r.get("pick") else ""))
     if rows and not dry_run:
-        append(city, rows)
-        write_timeline(city)
+        if log_rows:
+            append(city, rows)
+            write_timeline(city)
         if publish_rows:
             for r in rows:
                 try:
@@ -377,6 +378,8 @@ def main() -> int:
     ap.add_argument("--city", choices=list(CITIES))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--compare", action="store_true")
+    ap.add_argument("--no-log", action="store_true",
+                    help="publish only; do not append to the engine log (the fast in-between runs)")
     ap.add_argument("--publish", action="store_true",
                     help="also write the call to Supabase prediction_logs (what the dashboard reads)")
     args = ap.parse_args()
@@ -384,7 +387,7 @@ def main() -> int:
         compare()
         return 0
     for c in ([args.city] if args.city else list(CITIES)):
-        run(c, args.dry_run, args.publish)
+        run(c, args.dry_run, args.publish, not args.no_log)
     return 0
 
 

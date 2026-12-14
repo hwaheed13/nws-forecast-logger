@@ -89,3 +89,28 @@ def test_dsm_is_a_floor_only_after_it_is_issued():
     after = im.day_features(_day(temps), 16, P=50.0, sd=2.0, doy=336, dsm=dsm)
     assert before["has_dsm"] == 0.0 and before["mx"] < 49
     assert after["has_dsm"] == 1.0 and after["mx"] == 49.0 and after["dsm_gap"] > 1
+
+
+def test_observed_floor_is_strict():
+    # 2026-12-12: the station read 48.0°F while the page still said 46–47°.
+    resid = np.linspace(-2, 2, 81).tolist()
+    p = im.int_probs(resid, center=46.8, floor_f=48.02)        # 8.9°C
+    assert min(p) == 48
+    # 8.6°C = 47.48°F does not yet prove 48
+    assert min(im.int_probs(resid, center=46.8, floor_f=47.48)) == 47
+
+
+def test_awc_report_is_parsed_like_the_archive(monkeypatch):
+    payload = [{"obsTime": 1797249060, "temp": 13.3, "dewp": 9.4, "wdir": "VRB", "wspd": 3,
+                "rawOb": "METAR KNYC 141151Z AUTO 10SM FEW120 13/09 A3027 RMK AO2 SLP242 T01330094 10133 20106 56007"}]
+
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return __import__("json").dumps(payload).encode()
+
+    monkeypatch.setattr(im.urllib.request, "urlopen", lambda *a, **k: Resp())
+    o = im.fetch_awc("nyc")
+    r = o.iloc[0]
+    assert abs(r["tmpf"] - 55.94) < 0.01 and abs(r["mx6"] - 55.94) < 0.01 and r["sky"] == 1
+    assert r["t"] == pd.Timestamp("2026-12-14 06:51") and np.isnan(r["drct"])      # local standard time

@@ -334,6 +334,8 @@
     .mline { font-size: 15px; color: var(--ink-2); margin: 4px 0 18px; } .mline b { color: var(--ink); font-weight: 600; }
     .mline .agree { color: var(--hit); font-weight: 600; } .mline .differ { color: var(--miss); font-weight: 600; }
     .eyebrow > span:first-child { color: var(--ink); font-weight: 700; }
+    .card.dead .pick .bucket { background: none; -webkit-text-fill-color: var(--ink-3); color: var(--ink-3); text-decoration: line-through; text-decoration-thickness: 3px; }
+    .card.dead .pick .conf { opacity: .4; }
     details.more { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; font-size: 14px; color: var(--ink-2); }
     details.more summary { cursor: pointer; font-weight: 600; color: var(--ink-2); list-style: none; width: fit-content; }
     details.more summary::-webkit-details-marker { display: none; }
@@ -439,6 +441,7 @@
           </div>
         </div>
         <div class="grid2" id="board"></div>
+        <div class="panel" id="vsmarket" style="margin-top:20px"></div>
         <div class="panel" id="byhour" style="margin-top:20px"></div>
         <div class="panel" id="calib" style="margin-top:20px"></div>
         <section aria-labelledby="h-how">
@@ -572,7 +575,7 @@
     async function load() {
       const c = CITIES[city], today = isoIn(c.tz), tomorrow = addDays(today, 1);
       const cols = "target_date,lead_used,timestamp,ml_f,ml_bucket,ml_confidence,ml_bucket_probs,ml_bucket_canonical,ml_f_canonical,ml_version,nws_d0,nws_d1,accuweather,kalshi_market_snapshot";
-      const [pred, snap, mT, mM, obs, now, six, dsmTxt, cliTxt, atm, flip, models, board, meta, intra, timeline] = await Promise.all([
+      const [pred, snap, mT, mM, obs, now, six, dsmTxt, cliTxt, atm, flip, models, board, meta, intra, timeline, mtest] = await Promise.all([
         sb.from("prediction_logs").select(cols).eq("city", city).in("target_date", [today, tomorrow]).not("ml_f", "is", null).order("timestamp", { ascending: false }).limit(80),
         sb.from("prediction_logs").select("timestamp,atm_snapshot").eq("city", city).eq("target_date", today).eq("lead_used", "today_for_today").not("atm_snapshot", "is", null).order("timestamp", { ascending: false }).limit(1),
         loadMarket(today), loadMarket(tomorrow),
@@ -583,12 +586,12 @@
         soft(fetch(`/api/nws-dsm?issuedby=${c.station.slice(1)}&site=${city === "lax" ? "LOX" : "NWS"}&product=CLI`).then((r) => r.ok ? r.text() : null)),
         soft(getJSON(`/api/atm-features?city=${city}`)), soft(getJSON(`/api/flip-risk?city=${city}`)),
         loadModels(c, today, tomorrow), repoJSON(`${c.prefix}scoreboard.json`), repoJSON(`${c.prefix}consensus_metadata.json`),
-        repoJSON(`${c.prefix}intraday_metadata.json`), repoJSON(`${c.prefix}pick_timeline.json`),
+        repoJSON(`${c.prefix}intraday_metadata.json`), repoJSON(`${c.prefix}pick_timeline.json`), repoJSON(`${c.prefix}market_test.json`),
       ]);
       let s = snap.data && snap.data[0] ? snap.data[0].atm_snapshot : null;
       if (typeof s === "string") { try { s = JSON.parse(s); } catch { s = null; } }
       state = { rows: pred.data || [], error: pred.error, market: { [today]: mT, [tomorrow]: mM }, obs, now, six, dsmTxt, cliTxt, atm, flip, models,
-                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, intra, timeline, today, tomorrow, loadedAt: new Date() };
+                snap: s, snapAt: snap.data && snap.data[0] ? snap.data[0].timestamp : null, board, meta, intra, timeline, mtest, today, tomorrow, loadedAt: new Date() };
       render();
     }
     /* Newest row = the live call. The FIRST recorded call is what gets graded. */
@@ -670,6 +673,7 @@
     function renderCard(el, title, dateISO) {
       const c = CITIES[city], v = dayView(dateISO), isToday = dateISO === state.today;
       const head = (chip) => `<div class="eyebrow"><span>${title}'s prediction</span><span class="when">${esc(prettyDate(dateISO))}</span>${chip}</div>`;
+      el.classList.remove("dead");
       if (!v) { el.innerHTML = head(`<span class="chip">Waiting</span>`) + `<div class="empty">No model call for ${esc(prettyDate(dateISO))} yet. ${isToday ? "It normally posts before sunrise." : `Tomorrow's first call posts once the Kalshi market opens (about 10 AM ${c.tzAbbr}).`}</div>`; return; }
       const r = v.latest, shift = nudge[dateISO] || 0, point = Number(r.ml_f) + shift;
       const ageMin = (Date.now() - new Date(r.timestamp)) / 60000;
@@ -688,11 +692,25 @@
         const max = 1, n20 = Math.round(p[top] * 20);
         const lead = buckets[0].unopened ? null : [...buckets].sort((x, y) => (y.price || 0) - (x.price || 0))[0];
         const agree = lead && bucketKey(lead) === bucketKey(buckets[top]);
+        const mt = state.mtest, mrec = mt && mt.disagree_market_right != null ? ` When they have disagreed, the market was right <b>${pct(mt.disagree_market_right)}</b> of the time.` : "";
         const mline = buckets[0].unopened ? `Kalshi has not opened this market yet`
-          : lead ? `Kalshi favours <b>${esc(bucketShort(lead))}</b> at ${Math.round((lead.price || 0) * 100)}¢ — ${agree ? `<span class="agree">same as the model</span>` : `<span class="differ">the model disagrees</span>`}` : "";
+          : lead ? `Kalshi favours <b>${esc(bucketShort(lead))}</b> at ${Math.round((lead.price || 0) * 100)}¢ — ${agree ? `<span class="agree">same as the model</span>` : `<span class="differ">the model disagrees.</span>${mrec}`}` : "";
+        // The pick only moves when another bucket leads it clearly. Say so when one is level or just ahead.
+        const bestI = has ? p.indexOf(Math.max(...p)) : top;
+        const close = has && bestI !== top ? `<div class="mline" style="margin-top:-12px"><span class="differ">Too close to call:</span> ${esc(bucketShort(buckets[bestI]))} is at ${Math.round(p[bestI] * 100)}%. The pick changes only when another bucket leads by 10 points.</div>` : "";
+        // The page has the live thermometer. A pick below what the station has
+        // already read is dead, whatever the last model run said (2026-12-12:
+        // "74% likely 46–47°" sat beside a 48° reading for 17 minutes).
+        const oh = isToday ? obsHigh() : null, live = isToday ? Math.max(oh ? oh.v : -99, state.now?.currentF ?? -99, state.six?.value ?? -99) : -99;
+        const pickHi = buckets[top].hi;
+        if (live > -99 && pickHi != null && roundHalfUp(live - 0.3) > pickHi) {
+          const fb = buckets.find((b) => inBucket(b, roundHalfUp(live - 0.3)));
+          outcome = `<div class="outcome l"><b>Overtaken.</b> The station has already read <b>${deg(live, 1)}</b>, above this pick. The high is now at least <b>${fb ? esc(bucketText(fb)) : deg(live)}</b>; the model catches up on its next run (within five minutes).</div>`;
+          el.classList.add("dead");
+        } else el.classList.remove("dead");
         const intraLine = (() => { if (r.ml_version !== "v17_intraday" || !state.intra?.by_hour) return ""; const hr = new Date(new Date(r.timestamp).getTime() + (city === "lax" ? -8 : -5) * 3600000).getUTCHours(); const bh = state.intra.by_hour.reduce((a2, x) => Math.abs(x.hour - hr) < Math.abs(a2.hour - hr) ? x : a2); return bh.open_bucket_hit == null ? "" : `<p>Updated with today's station readings. At this hour, with the high still to come, it has been right <b>${pct(bh.open_bucket_hit)}</b> of the time.</p>`; })();
         body = `<div class="pick"><div class="bucket">${esc(bucketText(buckets[top]))}</div>${has ? `<div class="conf"><b>${Math.round(p[top] * 100)}%</b><span>likely</span></div>` : ""}</div>
-          ${mline ? `<div class="mline">${mline}</div>` : ""}
+          ${mline ? `<div class="mline">${mline}</div>` : ""}${close}
           <div class="dist" role="table" aria-label="Model probability and market price by bucket">
             <div class="dist-head" role="row"><span>Bucket</span><span></span><span>Model</span><span>Market</span><span>Edge</span></div>
             ${buckets.map((b, i) => { const edge = has && b.price != null ? Math.round((p[i] - b.price) * 100) : null;
@@ -714,10 +732,20 @@
           const span = seg.length ? end - seg[0].t : 0, share = span ? onIt / span : null;
           const last = seg[seg.length - 1], locked = last && last.key === win ? last.t : null;
           const label = (k) => { const bb = buckets.find((x) => bucketKey(x) === k); return bb ? bucketText(bb) : k; };
-          const verdict = !seg.length ? "No calls recorded" : locked == null ? "Missed" : seg.length === 1 ? "Right all day" : `Locked on ${clock(locked, c.tz)}`;
-          const cls = locked == null ? "miss" : share != null && share >= 0.6 ? "hit" : "";
+          // Was it on the winner, then left it? That is a failure even if it came back.
+          const firstOn = seg.findIndex((x) => x.key === win), leftAfter = firstOn >= 0 ? seg.slice(firstOn + 1).filter((x) => x.key !== win) : [];
+          const wavered = leftAfter.length > 0;
+          const offMin = seg.reduce((sum, x, i) => sum + (x.key !== win && i > firstOn && firstOn >= 0 ? (i + 1 < seg.length ? seg[i + 1].t : end) - x.t : 0), 0) / 60000;
+          const verdict = !seg.length ? "No calls recorded" : locked == null ? "Missed" : seg.length === 1 ? "Right all day"
+            : wavered ? "Wavered" : `Late — ${clock(locked, c.tz)}`;
+          const cls = verdict === "Right all day" ? "hit" : "miss";
+          const story = !seg.length ? "" : locked == null ? `It ended on ${esc(label(last.key))}.`
+            : seg.length === 1 ? `It called ${esc(label(win))} from the first call and never moved.`
+            : wavered ? `It had the right bucket, then switched to <b>${esc(label(leftAfter[0].key))}</b> at ${esc(clock(leftAfter[0].t, c.tz))} and was off it for <b>${Math.round(offMin)} minutes</b> before coming back at ${esc(clock(locked, c.tz))}.`
+            : `It did not reach the right bucket until <b>${esc(clock(locked, c.tz))}</b>; before that it said ${esc(label(seg[seg.length - 2].key))}.`;
           body = `<div class="pick"><div class="bucket">${esc(bucketText(settled))}</div><div class="conf"><b class="${cls}">${esc(verdict)}</b><span>settled by the market</span></div></div>
-            <div class="sub">${share == null ? "" : `The model was on the winning bucket for <b>${Math.round(share * 100)}%</b> of the time it was calling this day. `}${seg.length > 1 ? `Its calls, in order: ${seg.slice(-6).map((x) => `${esc(label(x.key))} <span class="muted">${esc(clock(x.t, c.tz))}</span>`).join(" → ")}.` : ""}</div>` + tbl;
+            <div class="mline">${story}</div>
+            ${seg.length > 1 ? `<div class="sub">Its calls, in order: ${seg.slice(-7).map((x) => `${x.key === win ? "<b>" : ""}${esc(label(x.key))}${x.key === win ? "</b>" : ""} <span class="muted">${esc(clock(x.t, c.tz))}</span>`).join(" → ")}</div>` : ""}` + tbl;
         }
         if (!settled && !shift) {
           // "Prediction shifted today — A → B": every bucket the model has held for this day, in order.
@@ -937,6 +965,18 @@ const fin = w.production_ml_final;
           <div class="panel"><h3>Average miss, °F</h3><div class="cap">Mean absolute error of the high · lower is better</div>
             ${rows.map((r) => line(r[0], r[1], r[2], r[3]?.mae == null ? "—" : r[3].mae.toFixed(2) + "°", (r[3]?.mae || 0) / maxMae)).join("")}<div class="verdict">A 2°F bucket forgives about ±1°F.</div></div>`;
       }
+      // The test that counts: the model against the Kalshi price itself.
+      const mt = state.mtest;
+      $("vsmarket").hidden = !mt || !mt.by_hour;
+      if (mt && mt.by_hour) {
+        const ch = (h) => h === 12 ? "Noon" : h < 12 ? `${h} AM` : `${h - 12} PM`;
+        const head = mt.verdict === "ahead" ? `<b class="t-good">Ahead of the market.</b>` : mt.verdict === "behind" ? `<b class="t-bad">Behind the market.</b>` : `<b>Level with the market.</b>`;
+        $("vsmarket").innerHTML = `<h3>Model vs. the Kalshi market</h3><div class="cap">Same ${mt.days} settled days, same hours: how often each one's favourite was the winning bucket (${esc(prettyDate(mt.from, { month: "short", day: "numeric" }))} – ${esc(prettyDate(mt.to, { month: "short", day: "numeric" }))}, standard time)</div>
+          <div class="hours">${mt.by_hour.map((b) => `<div><div class="col" style="gap:5px"><i style="height:${Math.round(b.market_hit * 110)}px;background:var(--market)" title="market"></i><i style="height:${Math.round(b.model_hit * 110)}px" title="model"></i></div><b>${pct(b.model_hit)}</b> <span class="muted">vs ${pct(b.market_hit)}</span><br>${ch(b.hour)}</div>`).join("")}</div>
+          <div class="legend"><span><i class="lm"></i>Model</span><span><i class="lm" style="background:var(--market)"></i>Kalshi favourite</span></div>
+          <div class="verdict">${head} Overall the model's pick won ${pct(mt.model_hit)} of the time and the market's favourite ${pct(mt.market_hit)}. When they disagreed (${mt.disagree_n} times) the market was right ${pct(mt.disagree_market_right)} and the model ${pct(mt.disagree_model_right)}.${mt.trades ? ` Buying the model's pick whenever it showed an edge of ${Math.round(mt.edge_threshold * 100)} points or more: ${mt.trades} trades, <b>${mt.pnl_per_contract > 0 ? "+" : "−"}${Math.abs(Math.round(mt.pnl_per_contract * 100))}¢ per $1 contract</b> after fees.` : ""}</div>`;
+      }
+
       // The faithful chart: by each hour, how often is the pick ALREADY on the winning
       // bucket and never leaves it again. Being right once, or by a lucky first call, does not count.
       const lk = (state.intra?.locked_by_hour || []).filter((b) => b.hour >= 6 && b.hour <= 20 && b.hour % 2 === 0);

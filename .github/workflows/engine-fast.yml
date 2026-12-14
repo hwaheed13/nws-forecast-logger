@@ -1,0 +1,31 @@
+name: Engine (fast publish)
+
+# The lean in-between run: predict and publish, nothing else. The station
+# reports at HH:51; the ticker fires this at HH:54 so the page reflects a new
+# reading within about four minutes instead of eighteen (2026-12-12: a wrong
+# pick stayed up for 17 minutes after the station had already read 48°F).
+# It does not commit anything — the 10-minute workflow owns the logs.
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: engine-fast
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install numpy==1.24.3 pandas==2.2.3 scikit-learn==1.3.0
+      - name: Engine — publish the call
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE }}
+        run: python engine.py --publish --no-log
