@@ -71,6 +71,20 @@ FEATURES = ["h", "P", "sd", "mx", "mxhr", "has6", "now", "mx_P", "now_P", "r1", 
             "obs_fc", "rem_gain", "proj_mx",
             # the station's own running daily maximum (DSM), issued mid-afternoon
             "has_dsm", "dsm_max", "dsm_gap", "dsm_age", "dsm_mxh"]
+# LAMP: the weather service's own station forecast, re-issued EVERY HOUR from
+# the latest observations (IEM keeps every run back to 2024). The day-before
+# curve above is a day old by morning; this is not. Walk-forward, 365 days:
+#   LAX 1–9 AM  bucket hit +3.8 pts (95% +1.3 to +6.3), error −0.12°F
+#   LAX after 10 AM, and NYC at every hour: no measurable change
+# so it is used where it earned its place. (On 2026-12-12 it said 48° for New
+# York from 1 AM on and was right — but across a year it is no better there
+# than the model already was. One good day is not evidence.)
+LAMP_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/mos.py"
+LAMP_CITIES = {"lax"}
+LAMP_LAG_H = 1          # a run stamped HH:00Z is on the wire by ~HH:35Z; usable from HH+1
+LAMP_RAW = ["lav_rem", "lav_hmax", "lav_cld", "lav_age", "lav_trend"]
+LAMP_FEATURES = ["lav_rem", "lav_day", "lav_P", "lav_gain", "lav_fc", "lav_hmax", "lav_cld", "lav_age", "lav_trend"]
+LAMP_SKY = {"CL": 0, "FW": 1, "SC": 2, "BK": 3, "OV": 4}
 AFOS_URL = "https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py"
 # Hourly forecast curve = mean of these models' day-before runs. Walk-forward
 # gain from adding it (NYC): 10 AM MAE 1.32 → 1.11, bucket hit 47% → 52%.
@@ -91,6 +105,7 @@ def _paths(city: str) -> dict:
             "meta": Path(f"{p}intraday_metadata.json"),
             "curve": Path(f"{p}forecast_curve.csv"),
             "dsm": Path(f"{p}dsm_history.csv"),
+            "lamp": Path(f"{p}lamp_history.csv"),
             "cons_bt": Path(f"{p}consensus_backtest.csv"), "cons_hist": Path(f"{p}consensus_history.csv")}
 
 
@@ -409,6 +424,101 @@ def _day_table(city: str, seed_csv: Optional[str] = None) -> pd.DataFrame:
     return t.dropna(subset=["P", "actual"])
 
 
+def fetch_lamp(city: str, start: date, end: date, tries: int = 4) -> pd.DataFrame:
+    """Every LAMP run issued start..end (UTC days, inclusive): runtime, ftime, tmp, cld."""
+    station = "K" + STATIONS[city][0]
+    parts, a = [], pd.Timestamp(start)
+    stop = pd.Timestamp(end) + pd.Timedelta(days=1)
+    while a < stop:
+        b = min(a + pd.Timedelta(days=31), stop)
+        for k in range(tries):
+            try:
+                q = urllib.parse.urlencode({"station": station, "model": "LAV", "format": "csv",
+                                            "sts": a.strftime("%Y-%m-%dT%H:%MZ"), "ets": b.strftime("%Y-%m-%dT%H:%MZ")})
+                with urllib.request.urlopen(f"{LAMP_URL}?{q}", timeout=120) as r:
+                    text = r.read().decode("utf-8", "replace")
+                if text.startswith("runtime"):
+                    parts.append(pd.read_csv(io.StringIO(text), usecols=["runtime", "ftime", "tmp", "cld"]))
+                    break
+            except Exception:
+                pass
+            time.sleep(3 * (k + 1))
+        else:
+            raise RuntimeError(f"LAMP fetch failed for {a.date()}")
+        a = b
+    if not parts:
+        return pd.DataFrame(columns=["runtime", "ftime", "tmp", "cld"])
+    L = pd.concat(parts).dropna(subset=["tmp"])
+    L["runtime"], L["ftime"] = pd.to_datetime(L["runtime"]), pd.to_datetime(L["ftime"])
+    return L
+
+
+def lamp_runs(raw: pd.DataFrame, city: str, day) -> list:
+    """[(usable-from, run frame restricted to the target day)], oldest first, local standard time."""
+    off = pd.Timedelta(hours=STATIONS[city][1])
+    day = pd.Timestamp(day)
+    L = raw.copy()
+    L["fl"] = L["ftime"] + off
+    L = L[L["fl"].dt.normalize() == day]
+    L["fh"] = L["fl"].dt.hour
+    L["cldn"] = L["cld"].astype(str).str.strip().map(LAMP_SKY)
+    runs = [(rt + off + pd.Timedelta(hours=LAMP_LAG_H), g) for rt, g in L.groupby("runtime")]
+    return sorted(runs, key=lambda x: x[0])
+
+
+def lamp_features(runs: list, day, h: float) -> dict:
+    """What the newest run that was already out at hour `h` said about the rest of the day."""
+    now = pd.Timestamp(day) + pd.Timedelta(hours=float(h))
+    ok = [(a, g) for a, g in runs if a <= now]
+    out = {k: np.nan for k in LAMP_RAW}
+    if not ok:
+        return out
+    avail, g = ok[-1]
+    out["lav_age"] = round((now - avail).total_seconds() / 3600 + LAMP_LAG_H, 2)
+    rem = g[g["fh"] >= int(h)]
+    if rem.empty:
+        return out
+    out["lav_rem"] = float(rem["tmp"].max())
+    out["lav_hmax"] = float(rem["fh"][rem["tmp"].idxmax()])
+    out["lav_cld"] = float(rem["cldn"].mean())
+    prev = [x[x["fh"] >= int(h)]["tmp"].max() for _, x in ok[-4:-1] if not x[x["fh"] >= int(h)].empty]
+    if prev:
+        out["lav_trend"] = float(out["lav_rem"] - prev[0])       # are the runs warming or cooling?
+    return out
+
+
+def lamp_derived(f: dict) -> dict:
+    """Guidance relative to what the station has read, the day-before call and the old curve."""
+    rem, mx = f.get("lav_rem", np.nan), f["mx"]
+    day = float(np.fmax(rem, mx)) if not pd.isna(rem) else np.nan
+    fc = f.get("fc_max")
+    return {"lav_day": day, "lav_P": day - f["P"], "lav_gain": rem - mx,
+            "lav_fc": day - fc if fc is not None and not pd.isna(fc) else np.nan}
+
+
+def update_lamp(city: str, start: date, end: date) -> pd.DataFrame:
+    """Create / extend {prefix}lamp_history.csv (one row per day × hour, as it stood at that hour)."""
+    path = _paths(city)["lamp"]
+    old = pd.read_csv(path, parse_dates=["date"]) if path.exists() else pd.DataFrame()
+    try:
+        raw = fetch_lamp(city, start - timedelta(days=1), end + timedelta(days=1))
+    except Exception as e:
+        print(f"⚠️ [{city}] LAMP fetch failed ({e}) — keeping the existing archive")
+        return old
+    rows = []
+    for d in pd.date_range(start, end):
+        runs = lamp_runs(raw, city, d)
+        if runs:
+            rows += [{"date": d, "h": float(h), **lamp_features(runs, d, h)} for h in HOURS]
+    new = pd.DataFrame(rows)
+    if len(old) and len(new):
+        old = old[~old["date"].isin(new["date"].unique())]
+    out = pd.concat([old, new]).sort_values(["date", "h"]) if len(new) else old
+    if len(out):
+        out.to_csv(path, index=False)
+    return out
+
+
 def update_dsm(city: str, start: date, end: date) -> pd.DataFrame:
     """Extend {prefix}dsm_history.csv with intermediate Daily Summary Messages."""
     path = _paths(city)["dsm"]
@@ -463,6 +573,10 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
     curves = update_curves(city, start, end)
     dsm = update_dsm(city, start, end)
     dsm_by_day = {d: x for d, x in dsm.groupby("date")} if len(dsm) else {}
+    lamp = {}
+    if city in LAMP_CITIES:
+        lt = update_lamp(city, start, end)
+        lamp = {(r.date, r.h): {k: getattr(r, k) for k in LAMP_RAW} for r in lt.itertuples()} if len(lt) else {}
     rows = []
     for d, g in obs.groupby("date"):
         if d not in days.index:
@@ -472,6 +586,9 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
         for h in HOURS:
             f = day_features(g, h, P, sd, d.dayofyear, crow, dsm_by_day.get(d))
             if f:
+                if city in LAMP_CITIES:
+                    f.update(lamp.get((d, float(h)), {k: np.nan for k in LAMP_RAW}))
+                    f.update(lamp_derived(f))
                 rows.append({"date": d, "actual": float(actual), **f})
     new = pd.DataFrame(rows)
     if len(hist) and len(new):
@@ -485,18 +602,25 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
 
 # ───────────────────────── model ─────────────────────────
 
+def _features(D: pd.DataFrame) -> list:
+    """The base set, plus the hourly guidance where this city's history carries it."""
+    return FEATURES + [c for c in LAMP_FEATURES if c in D.columns]
+
+
 def _fit(tr: pd.DataFrame):
     from sklearn.ensemble import HistGradientBoostingRegressor
+    feats = _features(tr)
     w = np.exp(-(tr["date"].max() - tr["date"]).dt.days / HALF_LIFE_DAYS)
     return HistGradientBoostingRegressor(
         loss="absolute_error", max_iter=300, learning_rate=0.05, max_depth=4,
         min_samples_leaf=25, l2_regularization=1.0, random_state=0,
-    ).fit(tr[FEATURES], tr["actual"] - np.maximum(tr["P"], tr["mx"]), sample_weight=w)
+    ).fit(tr[feats], tr["actual"] - np.maximum(tr["P"], tr["mx"]), sample_weight=w)
 
 
 def _apply(model, X: pd.DataFrame) -> np.ndarray:
     base = np.maximum(X["P"], X["mx"]).values
-    return np.maximum(base + model.predict(X[FEATURES]), X["mx"].values)
+    feats = list(getattr(model, "feature_names_in_", FEATURES))
+    return np.maximum(base + model.predict(X.reindex(columns=feats)), X["mx"].values)
 
 
 def _hit(pred: np.ndarray, actual: np.ndarray) -> float:
@@ -599,7 +723,7 @@ def train(city: str) -> Optional[dict]:
                   "and 6-hour max reports; floored at the observed max",
         "n_training_rows": int(len(D)), "n_days": int(D["date"].nunique()),
         "train_end": D["date"].max().strftime("%Y-%m-%d"),
-        "features": FEATURES, "time_basis": "local standard time",
+        "features": _features(D), "time_basis": "local standard time",
         "walk_forward_days": int(T["date"].nunique()), "by_hour": by_hour,
         "locked_by_hour": locked_by_hour,
         "share_of_day_on_winner": round(float(np.mean(right_share)), 3) if right_share else None,
@@ -683,6 +807,13 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
     f = day_features(g, h, float(P), sd if sd is not None else np.nan, target.timetuple().tm_yday, crow, dsm) if len(g) else None
     if f is None:
         return None
+    if "lav_rem" in getattr(bundle["model"], "feature_names_in_", []):
+        try:                                       # optional: missing guidance is passed as "unknown"
+            raw = fetch_lamp(city, target - timedelta(days=1), target + timedelta(days=1), tries=2)
+            f.update(lamp_features(lamp_runs(raw, city, target), target, h))
+        except Exception as e:
+            print(f"   ⚠️ LAMP guidance unavailable ({e})")
+        f.update(lamp_derived(f))
     X = pd.DataFrame([f])
     center = float(_apply(bundle["model"], X)[0])
     if not (min(P, f["mn"]) - 3 <= center <= max(P, f["mx"]) + 12):   # wiring circuit-breaker
@@ -696,6 +827,7 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
         "obs_max": round(f["mx"], 1), "obs_now": round(f["now"], 1), "has_6hr_max": bool(f["has6"]),
         "dsm_max": f["dsm_max"] if f["has_dsm"] else None,
         "day_before": round(float(P), 1),
+        "lamp_max": None if pd.isna(f.get("lav_day", np.nan)) else round(float(f["lav_day"]), 1),
         "bucket_probs_1f": {f"{t}-{t + 1}": round(p, 4) for t, p in probs.items()},
     }
 

@@ -1,7 +1,7 @@
 {
   "version": "v17_intraday",
   "city": "lax",
-  "trained_on": "2026-12-14T21:58:58.084241Z",
+  "trained_on": "2026-12-15T02:35:01.959719Z",
   "design": "official high \u2212 max(day-before call, observed max so far), from hourly METARs and 6-hour max reports; floored at the observed max",
   "n_training_rows": 18607,
   "n_days": 809,
@@ -41,7 +41,16 @@
     "dsm_max",
     "dsm_gap",
     "dsm_age",
-    "dsm_mxh"
+    "dsm_mxh",
+    "lav_rem",
+    "lav_day",
+    "lav_P",
+    "lav_gain",
+    "lav_fc",
+    "lav_hmax",
+    "lav_cld",
+    "lav_age",
+    "lav_trend"
   ],
   "time_basis": "local standard time",
   "walk_forward_days": 366,
@@ -49,180 +58,180 @@
     {
       "open_share": 0.997,
       "open_n": 365,
-      "open_bucket_hit": 0.448,
+      "open_bucket_hit": 0.485,
       "open_day_before_bucket_hit": 0.466,
       "hour": 1,
       "n": 366,
-      "mae": 1.439,
-      "bucket_hit": 0.449,
+      "mae": 1.304,
+      "bucket_hit": 0.485,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.997,
       "open_n": 365,
-      "open_bucket_hit": 0.44,
+      "open_bucket_hit": 0.492,
       "open_day_before_bucket_hit": 0.466,
       "hour": 2,
       "n": 366,
-      "mae": 1.454,
-      "bucket_hit": 0.441,
+      "mae": 1.311,
+      "bucket_hit": 0.493,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.997,
       "open_n": 365,
-      "open_bucket_hit": 0.437,
+      "open_bucket_hit": 0.503,
       "open_day_before_bucket_hit": 0.466,
       "hour": 3,
       "n": 366,
-      "mae": 1.452,
-      "bucket_hit": 0.439,
+      "mae": 1.299,
+      "bucket_hit": 0.504,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.995,
       "open_n": 364,
-      "open_bucket_hit": 0.427,
+      "open_bucket_hit": 0.495,
       "open_day_before_bucket_hit": 0.466,
       "hour": 4,
       "n": 366,
-      "mae": 1.446,
-      "bucket_hit": 0.429,
+      "mae": 1.298,
+      "bucket_hit": 0.496,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.995,
       "open_n": 364,
-      "open_bucket_hit": 0.441,
+      "open_bucket_hit": 0.479,
       "open_day_before_bucket_hit": 0.466,
       "hour": 5,
       "n": 366,
-      "mae": 1.443,
-      "bucket_hit": 0.443,
+      "mae": 1.282,
+      "bucket_hit": 0.481,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.995,
       "open_n": 364,
-      "open_bucket_hit": 0.438,
+      "open_bucket_hit": 0.481,
       "open_day_before_bucket_hit": 0.466,
       "hour": 6,
       "n": 366,
-      "mae": 1.445,
-      "bucket_hit": 0.44,
+      "mae": 1.281,
+      "bucket_hit": 0.481,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.992,
       "open_n": 363,
-      "open_bucket_hit": 0.452,
+      "open_bucket_hit": 0.482,
       "open_day_before_bucket_hit": 0.466,
       "hour": 7,
       "n": 366,
-      "mae": 1.406,
-      "bucket_hit": 0.455,
+      "mae": 1.255,
+      "bucket_hit": 0.485,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.992,
       "open_n": 363,
-      "open_bucket_hit": 0.463,
+      "open_bucket_hit": 0.474,
       "open_day_before_bucket_hit": 0.466,
       "hour": 8,
       "n": 366,
-      "mae": 1.367,
-      "bucket_hit": 0.466,
+      "mae": 1.25,
+      "bucket_hit": 0.477,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.989,
       "open_n": 362,
-      "open_bucket_hit": 0.464,
+      "open_bucket_hit": 0.506,
       "open_day_before_bucket_hit": 0.465,
       "hour": 9,
       "n": 366,
-      "mae": 1.325,
-      "bucket_hit": 0.466,
+      "mae": 1.221,
+      "bucket_hit": 0.505,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.907,
       "open_n": 332,
-      "open_bucket_hit": 0.515,
+      "open_bucket_hit": 0.542,
       "open_day_before_bucket_hit": 0.464,
       "hour": 10,
       "n": 366,
-      "mae": 1.186,
-      "bucket_hit": 0.504,
+      "mae": 1.142,
+      "bucket_hit": 0.527,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.861,
       "open_n": 315,
-      "open_bucket_hit": 0.592,
+      "open_bucket_hit": 0.597,
       "open_day_before_bucket_hit": 0.478,
       "hour": 11,
       "n": 366,
-      "mae": 1.005,
-      "bucket_hit": 0.571,
+      "mae": 0.996,
+      "bucket_hit": 0.574,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.781,
       "open_n": 286,
-      "open_bucket_hit": 0.687,
+      "open_bucket_hit": 0.701,
       "open_day_before_bucket_hit": 0.486,
       "hour": 12,
       "n": 366,
-      "mae": 0.801,
-      "bucket_hit": 0.646,
+      "mae": 0.792,
+      "bucket_hit": 0.649,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.661,
       "open_n": 242,
-      "open_bucket_hit": 0.75,
+      "open_bucket_hit": 0.754,
       "open_day_before_bucket_hit": 0.483,
       "hour": 13,
       "n": 366,
-      "mae": 0.693,
-      "bucket_hit": 0.693,
+      "mae": 0.7,
+      "bucket_hit": 0.691,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.593,
       "open_n": 217,
-      "open_bucket_hit": 0.721,
+      "open_bucket_hit": 0.724,
       "open_day_before_bucket_hit": 0.479,
       "hour": 14,
       "n": 366,
-      "mae": 0.684,
-      "bucket_hit": 0.686,
+      "mae": 0.678,
+      "bucket_hit": 0.684,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
     {
       "open_share": 0.571,
       "open_n": 209,
-      "open_bucket_hit": 0.706,
+      "open_bucket_hit": 0.684,
       "open_day_before_bucket_hit": 0.471,
       "hour": 15,
       "n": 366,
-      "mae": 0.662,
-      "bucket_hit": 0.706,
+      "mae": 0.668,
+      "bucket_hit": 0.693,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -233,8 +242,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 16,
       "n": 366,
-      "mae": 0.178,
-      "bucket_hit": 0.951,
+      "mae": 0.174,
+      "bucket_hit": 0.958,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -245,8 +254,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 17,
       "n": 366,
-      "mae": 0.149,
-      "bucket_hit": 0.959,
+      "mae": 0.145,
+      "bucket_hit": 0.966,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -257,8 +266,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 18,
       "n": 366,
-      "mae": 0.14,
-      "bucket_hit": 0.962,
+      "mae": 0.129,
+      "bucket_hit": 0.967,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -269,8 +278,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 19,
       "n": 366,
-      "mae": 0.128,
-      "bucket_hit": 0.963,
+      "mae": 0.115,
+      "bucket_hit": 0.971,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -281,8 +290,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 20,
       "n": 366,
-      "mae": 0.127,
-      "bucket_hit": 0.963,
+      "mae": 0.114,
+      "bucket_hit": 0.974,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -293,8 +302,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 21,
       "n": 366,
-      "mae": 0.119,
-      "bucket_hit": 0.963,
+      "mae": 0.106,
+      "bucket_hit": 0.975,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -305,8 +314,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 22,
       "n": 366,
-      "mae": 0.109,
-      "bucket_hit": 0.97,
+      "mae": 0.092,
+      "bucket_hit": 0.981,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     },
@@ -317,8 +326,8 @@
       "open_day_before_bucket_hit": null,
       "hour": 23,
       "n": 366,
-      "mae": 0.108,
-      "bucket_hit": 0.97,
+      "mae": 0.091,
+      "bucket_hit": 0.984,
       "day_before_mae": 1.413,
       "day_before_bucket_hit": 0.466
     }
@@ -326,96 +335,96 @@
   "locked_by_hour": [
     {
       "hour": 1,
-      "locked": 0.208
+      "locked": 0.219
     },
     {
       "hour": 2,
-      "locked": 0.21
+      "locked": 0.227
     },
     {
       "hour": 3,
-      "locked": 0.213
+      "locked": 0.234
     },
     {
       "hour": 4,
-      "locked": 0.217
+      "locked": 0.238
     },
     {
       "hour": 5,
-      "locked": 0.224
+      "locked": 0.258
     },
     {
       "hour": 6,
-      "locked": 0.231
+      "locked": 0.262
     },
     {
       "hour": 7,
-      "locked": 0.242
+      "locked": 0.275
     },
     {
       "hour": 8,
-      "locked": 0.261
+      "locked": 0.283
     },
     {
       "hour": 9,
-      "locked": 0.292
+      "locked": 0.303
     },
     {
       "hour": 10,
-      "locked": 0.342
+      "locked": 0.344
     },
     {
       "hour": 11,
-      "locked": 0.43
+      "locked": 0.426
     },
     {
       "hour": 12,
-      "locked": 0.526
+      "locked": 0.505
     },
     {
       "hour": 13,
-      "locked": 0.604
+      "locked": 0.594
     },
     {
       "hour": 14,
-      "locked": 0.65
+      "locked": 0.643
     },
     {
       "hour": 15,
-      "locked": 0.698
+      "locked": 0.686
     },
     {
       "hour": 16,
-      "locked": 0.949
+      "locked": 0.951
     },
     {
       "hour": 17,
-      "locked": 0.958
-    },
-    {
-      "hour": 18,
       "locked": 0.962
     },
     {
+      "hour": 18,
+      "locked": 0.966
+    },
+    {
       "hour": 19,
-      "locked": 0.963
+      "locked": 0.967
     },
     {
       "hour": 20,
-      "locked": 0.963
+      "locked": 0.97
     },
     {
       "hour": 21,
-      "locked": 0.963
+      "locked": 0.973
     },
     {
       "hour": 22,
-      "locked": 0.97
+      "locked": 0.981
     },
     {
       "hour": 23,
-      "locked": 0.97
+      "locked": 0.984
     }
   ],
-  "share_of_day_on_winner": 0.629
+  "share_of_day_on_winner": 0.641
 }

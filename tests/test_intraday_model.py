@@ -114,3 +114,37 @@ def test_awc_report_is_parsed_like_the_archive(monkeypatch):
     r = o.iloc[0]
     assert abs(r["tmpf"] - 55.94) < 0.01 and abs(r["mx6"] - 55.94) < 0.01 and r["sky"] == 1
     assert r["t"] == pd.Timestamp("2026-12-14 06:51") and np.isnan(r["drct"])      # local standard time
+
+
+def _lamp_raw():
+    # two runs for LAX on 2026-12-12 (local standard = UTC−8); the second is warmer
+    rows = []
+    for run, temps in (("2026-12-12 14:00", {20: 66, 21: 68, 22: 69, 23: 67}),
+                       ("2026-12-12 18:00", {20: 67, 21: 70, 22: 71, 23: 68})):
+        for fh, t in temps.items():
+            rows.append({"runtime": pd.Timestamp(run), "ftime": pd.Timestamp(f"2026-12-12 {fh}:00"), "tmp": t, "cld": "CL"})
+    return pd.DataFrame(rows)
+
+
+def test_lamp_uses_only_runs_already_issued():
+    runs = im.lamp_runs(_lamp_raw(), "lax", "2026-12-12")
+    # 14Z run = 6 AM local, usable from 7 AM. At 6:30 AM nothing is out yet.
+    assert np.isnan(im.lamp_features(runs, "2026-12-12", 6.5)["lav_rem"])
+    # at 9 AM only the first run is out: 69, peaking at 22Z = 2 PM local
+    f = im.lamp_features(runs, "2026-12-12", 9.0)
+    assert f["lav_rem"] == 69 and f["lav_hmax"] == 14
+    # 18Z run = 10 AM local, usable from 11 AM — not at 10:30
+    assert im.lamp_features(runs, "2026-12-12", 10.5)["lav_rem"] == 69
+    assert im.lamp_features(runs, "2026-12-12", 11.0)["lav_rem"] == 71
+
+
+def test_lamp_only_counts_hours_still_to_come():
+    runs = im.lamp_runs(_lamp_raw(), "lax", "2026-12-12")
+    assert im.lamp_features(runs, "2026-12-12", 15.2)["lav_rem"] == 68      # only 23Z (3 PM) is left
+    d = im.lamp_derived({"lav_rem": 68.0, "mx": 70.5, "P": 69.0, "fc_max": 69.5})
+    assert d["lav_day"] == 70.5 and d["lav_gain"] == -2.5                   # never below what was read
+
+
+def test_model_without_guidance_columns_still_applies():
+    assert im._features(pd.DataFrame(columns=im.FEATURES)) == im.FEATURES
+    assert "lav_rem" in im._features(pd.DataFrame(columns=im.FEATURES + im.LAMP_FEATURES))

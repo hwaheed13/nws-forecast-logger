@@ -96,6 +96,16 @@ page beside a 48° reading. Then the settled card called it "locked on".
   A 20-point bar would NOT have stopped Dec 12 (the lead was 22).
 - The dashboard headline is Kalshi's favourite whenever `market_test.json`
   says "behind"; the model is shown beside it as a second opinion.
+- LAMP (2026-12-14): the weather service's hourly-updated station forecast,
+  every run archived at IEM since 2024 (`fetch_lamp`, `*lamp_history.csv`).
+  It said 48° for NYC on Dec 12 from 1 AM on. Tested walk-forward over 365
+  days anyway: NYC no change at any hour (bucket hit −0.2 pts, CI ±2); LAX
+  1–9 AM +3.8 pts (CI +1.3 to +6.3), nothing after 10 AM. Shipped for LAX
+  only (`LAMP_CITIES`). It would NOT have changed the Dec 12 1 PM call
+  (47.0 → 47.4, same bucket). Do not re-add it to NYC without a new test.
+- Morning ceiling: at 8 AM the Kalshi market itself picks the winner 65–69%
+  of days (68 days), the model 56–62% on the same days. Nobody has 70%+ at
+  8 AM on a 2°F bucket; that needs ~0.7°F error and the best is ~1.2°F.
 - NOT fixed: the 1:09 PM switch itself. At that hour ~30% of calls are wrong,
   and the Kalshi market made the same switch (46–47° at 73¢). `market_test.py`
   runs nightly and publishes `*market_test.json`; it currently says BEHIND.
