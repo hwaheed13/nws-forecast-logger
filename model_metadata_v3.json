@@ -1,48 +1,44 @@
 {
-  "trained_on": "2026-12-14T22:39:14.930257",
+  "trained_on": "2026-12-15T05:05:02.083226",
   "version": "v3_unified_regression",
-  "num_days": 1807,
-  "num_forecast_days": 512,
+  "num_days": 1808,
+  "num_forecast_days": 513,
   "num_multiyear_days": 1295,
   "date_range": {
     "start": "2022-01-02",
-    "end": "2026-12-13"
+    "end": "2026-12-14"
   },
   "performance": {
-    "cv_mae": 1.14,
-    "cv_bucket_accuracy_1f": 0.2516,
-    "residual_std": 1.63,
+    "cv_mae": 1.11,
+    "cv_bucket_accuracy_1f": 0.2883,
+    "residual_std": 1.71,
     "per_fold_mae": [
+      1.07,
       1.08,
-      1.11,
-      0.9,
-      1.12,
-      1.49
+      0.88,
+      1.08,
+      1.42
     ],
     "per_fold_bucket_acc": [
-      0.2938,
-      0.2093
+      0.3208,
+      0.2558
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.4761
+      "importance": 0.3914
     },
     {
       "name": "mm_mean",
-      "importance": 0.2624
+      "importance": 0.2877
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.043
+      "importance": 0.053
     },
     {
-      "name": "accu_last",
-      "importance": 0.0004
-    },
-    {
-      "name": "atm_925mb_temp_max",
+      "name": "accu_post_9am_delta",
       "importance": 0.0003
     },
     {
@@ -50,11 +46,19 @@
       "importance": 0.0002
     },
     {
-      "name": "atm_dewpoint_mean",
+      "name": "atm_925mb_temp_max",
       "importance": 0.0002
     },
     {
-      "name": "accu_post_9am_delta",
+      "name": "mm_nbm_max",
+      "importance": 0.0002
+    },
+    {
+      "name": "accu_last",
+      "importance": 0.0002
+    },
+    {
+      "name": "mm_icon_max",
       "importance": 0.0002
     },
     {
@@ -66,15 +70,11 @@
       "importance": 0.0002
     },
     {
-      "name": "mm_icon_max",
+      "name": "atm_dewpoint_mean",
       "importance": 0.0002
     },
     {
-      "name": "mm_nbm_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "intra_heating_rate_pm",
+      "name": "atm_vs_forecast_diff",
       "importance": 0.0001
     },
     {
@@ -82,7 +82,7 @@
       "importance": 0.0001
     },
     {
-      "name": "atm_pressure_mean",
+      "name": "atm_temp_range",
       "importance": 0.0001
     }
   ],
