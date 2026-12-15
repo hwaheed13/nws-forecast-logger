@@ -103,6 +103,24 @@ page beside a 48° reading. Then the settled card called it "locked on".
   1–9 AM +3.8 pts (CI +1.3 to +6.3), nothing after 10 AM. Shipped for LAX
   only (`LAMP_CITIES`). It would NOT have changed the Dec 12 1 PM call
   (47.0 → 47.4, same bucket). Do not re-add it to NYC without a new test.
+- SETTLEMENT RULE (found 2026-12-15): official high = the highest 5-minute
+  mean of the station's ONE-MINUTE temperatures, rounded half-up. Checked on
+  the IEM one-minute archive (`asos1min.py`, both stations, 2024→, 1–2 days
+  behind): matches 98% of NYC and 99% of LAX complete days. Hourly METARs miss
+  the peaks between reports — that, not a better forecast, is most of the
+  market's afternoon lead. With the exact running max as floor (walk-forward):
+  NYC 2 PM 71→76%, 3 PM 76→84%, vs Kalshi 70→76% (market 81%), trade P&L
+  −5¢ → 0. LAX 2 PM 69→85%, 3 PM 69→87%, vs Kalshi 67→74% (market 84%).
+  NOT LIVE for one-minute data: it needs a real-time one-minute feed
+  (Synoptic token, still 403).
+- LIVE for LAX only: NOAA's public 5-minute feed (MADIS hfmetar, no account,
+  whole °C, `fetch_feed_live`). KNYC is not in it. Gain is smaller because of
+  the °C rounding: LAX 2 PM 69→74%, 3 PM 69→74%. `*feed_history.csv` is
+  rebuilt from the one-minute archive in feed units.
+- Tested and NOT shipped (no gain, NYC, 365 days): raw one-minute trends
+  without the rule; same-day NWS/AccuWeather revisions from the logs.
+- The market is ahead the DAY BEFORE too (noon the day before: Kalshi 57–61%
+  vs model 48–55%, 68 days). The day-before call is not at its ceiling.
 - Morning ceiling: at 8 AM the Kalshi market itself picks the winner 65–69%
   of days (68 days), the model 56–62% on the same days. Nobody has 70%+ at
   8 AM on a 2°F bucket; that needs ~0.7°F error and the best is ~1.2°F.

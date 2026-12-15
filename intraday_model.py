@@ -85,6 +85,24 @@ LAMP_LAG_H = 1          # a run stamped HH:00Z is on the wire by ~HH:35Z; usable
 LAMP_RAW = ["lav_rem", "lav_hmax", "lav_cld", "lav_age", "lav_trend"]
 LAMP_FEATURES = ["lav_rem", "lav_day", "lav_P", "lav_gain", "lav_fc", "lav_hmax", "lav_cld", "lav_age", "lav_trend"]
 LAMP_SKY = {"CL": 0, "FW": 1, "SC": 2, "BK": 3, "OV": 4}
+# FIVE-MINUTE STATION FEED (2026-12-15). The official high is the highest
+# 5-minute mean of the station's one-minute temperatures, rounded: that rule
+# reproduces the climate report on 98% (NYC) / 99% (LAX) of complete days.
+# Hourly METARs miss the peaks between reports, so the model was under-reading
+# the running maximum all afternoon. NOAA publishes each station's 5-minute
+# mean in real time with no account (MADIS "hfmetar", whole °C, ~3–10 min
+# late). LAX is in it; Central Park is NOT. History is rebuilt from the IEM
+# one-minute archive, converted the way the feed reports (checked against the
+# real feed on 2026-12-13: 89% of readings identical, same daily maximum).
+# Walk-forward, LAX: 1 PM 70% → 72%, 2 PM 69% → 76%, 3 PM 69% → 75%.
+# With true one-minute data (needs a paid/tokened feed, e.g. Synoptic) the
+# same test gives LAX 2 PM 85% and NYC 3 PM 84% — that is the upgrade path.
+FEED_CITIES = {"lax"}
+FEED_LAT_MIN = 5
+MIN1_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos1min.py"
+MADIS_URL = "https://madis-data.ncep.noaa.gov/madisPublic1/data/LDAD/hfmetar/netCDF"
+FEED_RAW = ["p_mx", "p_now", "p_s30", "p_s60", "p_since", "p_nmax", "p_top60"]
+FEED_FEATURES = FEED_RAW + ["p_mx_metar", "p_now_mx", "mx_metar"]
 AFOS_URL = "https://mesonet.agron.iastate.edu/cgi-bin/afos/retrieve.py"
 # Hourly forecast curve = mean of these models' day-before runs. Walk-forward
 # gain from adding it (NYC): 10 AM MAE 1.32 → 1.11, bucket hit 47% → 52%.
@@ -106,6 +124,7 @@ def _paths(city: str) -> dict:
             "curve": Path(f"{p}forecast_curve.csv"),
             "dsm": Path(f"{p}dsm_history.csv"),
             "lamp": Path(f"{p}lamp_history.csv"),
+            "feed": Path(f"{p}feed_history.csv"),
             "cons_bt": Path(f"{p}consensus_backtest.csv"), "cons_hist": Path(f"{p}consensus_history.csv")}
 
 
@@ -424,6 +443,145 @@ def _day_table(city: str, seed_csv: Optional[str] = None) -> pd.DataFrame:
     return t.dropna(subset=["P", "actual"])
 
 
+def _to_feed_units(f):
+    """A °F value as the public feed reports it: whole °C, shown back in °F."""
+    return np.floor((np.asarray(f, dtype=float) - 32.0) / 1.8 + 0.5) * 1.8 + 32.0
+
+
+def fetch_minute_archive(city: str, start: date, end: date, tries: int = 4) -> pd.DataFrame:
+    """One-minute temperatures (IEM archive, a day or two behind) → the 5-minute series the
+    public feed would have shown: columns date, m (minute of the local standard day), f."""
+    station, off = STATIONS[city]
+    parts, a = [], pd.Timestamp(start) - pd.Timedelta(hours=off)
+    stop = pd.Timestamp(end) + pd.Timedelta(days=1) - pd.Timedelta(hours=off)
+    while a < stop:
+        b = min(a + pd.Timedelta(days=31), stop)
+        for k in range(tries):
+            try:
+                q = urllib.parse.urlencode({"station": station, "vars": "tmpf", "sample": "1min", "what": "download",
+                                            "delim": "comma", "sts": a.strftime("%Y-%m-%dT%H:%MZ"), "ets": b.strftime("%Y-%m-%dT%H:%MZ")})
+                with urllib.request.urlopen(f"{MIN1_URL}?{q}", timeout=240) as r:
+                    text = r.read().decode("utf-8", "replace")
+                if text.startswith("station"):
+                    parts.append(pd.read_csv(io.StringIO(text), usecols=["valid(UTC)", "tmpf"]))
+                    break
+            except Exception:
+                pass
+            time.sleep(3 * (k + 1))
+        else:
+            raise RuntimeError(f"one-minute archive fetch failed for {a.date()}")
+        a = b
+    M = pd.concat(parts) if parts else pd.DataFrame(columns=["valid(UTC)", "tmpf"])
+    M.columns = ["t", "f"]
+    return minutes_to_feed(M, off)
+
+
+def minutes_to_feed(M: pd.DataFrame, utc_offset: int) -> pd.DataFrame:
+    """One-minute rows (t UTC, f °F) → 5-minute means on the :00/:05 marks, in feed units."""
+    M = M.copy()
+    M["f"] = pd.to_numeric(M["f"], errors="coerce")
+    M["l"] = pd.to_datetime(M["t"]) + pd.Timedelta(hours=utc_offset)
+    M = M.dropna(subset=["f", "l"])
+    out = []
+    for d, g in M.groupby(M["l"].dt.normalize()):
+        a = np.full(1440, np.nan)
+        a[(g["l"].dt.hour * 60 + g["l"].dt.minute).values] = g["f"].values
+        r5 = pd.Series(a).rolling(5, min_periods=5).mean().values
+        idx = np.arange(0, 1440, 5)
+        ok = np.isfinite(r5[idx])
+        out.append(pd.DataFrame({"date": d, "m": idx[ok], "f": _to_feed_units(r5[idx][ok])}))
+    return pd.concat(out) if out else pd.DataFrame(columns=["date", "m", "f"])
+
+
+def fetch_feed_live(city: str, target: date, tries: int = 2) -> pd.DataFrame:
+    """Today's 5-minute readings from NOAA's public feed: columns date, m, f. Empty if unavailable."""
+    import gzip
+    from scipy.io import netcdf_file
+    station, off = STATIONS[city]
+    sid = "K" + station
+    start = pd.Timestamp(target) - pd.Timedelta(hours=off)                 # local standard midnight, in UTC
+    now = pd.Timestamp(datetime.now(timezone.utc).replace(tzinfo=None))
+    rows, hr = [], start
+    while hr <= min(now, start + pd.Timedelta(hours=23)):
+        url = f"{MADIS_URL}/{hr:%Y%m%d_%H}00.gz"
+        for k in range(tries):
+            try:
+                with urllib.request.urlopen(url, timeout=40) as r:
+                    nc = netcdf_file(io.BytesIO(gzip.decompress(r.read())), "r", mmap=False)
+                ids = np.array([b"".join(x).decode("ascii", "replace").strip("\x00 ") for x in nc.variables["stationId"][:]])
+                m = ids == sid
+                tk = nc.variables["temperature"][:].astype(float)[m]
+                ts = nc.variables["observationTime"][:].astype(float)[m]
+                rows += [(a, b) for a, b in zip(ts, tk) if 180.0 < b < 340.0]
+                break
+            except Exception:
+                time.sleep(1 + k)
+        hr += pd.Timedelta(hours=1)
+    if not rows:
+        return pd.DataFrame(columns=["date", "m", "f"])
+    F = pd.DataFrame(rows, columns=["ts", "k"]).drop_duplicates("ts").sort_values("ts")
+    loc = pd.to_datetime(F["ts"], unit="s") + pd.Timedelta(hours=off)
+    F = pd.DataFrame({"date": loc.dt.normalize().values, "m": (loc.dt.hour * 60 + loc.dt.minute).values,
+                      "f": np.round((F["k"].values - 273.15) * 1.8 + 32.0, 1)})
+    return F[F["date"] == pd.Timestamp(target)]
+
+
+def feed_features(g: Optional[pd.DataFrame], h: float, lat: int = FEED_LAT_MIN) -> dict:
+    """What the 5-minute feed had shown by hour `h` (readings up to `lat` minutes earlier)."""
+    out = {k: np.nan for k in FEED_RAW}
+    if g is None or not len(g):
+        return out
+    e = h * 60.0 - lat
+    x = g[g["m"] < e].sort_values("m")
+    if len(x) < 6:
+        return out
+    v, mm = x["f"].values, x["m"].values
+    mx = float(v.max())
+    out.update(p_mx=mx, p_now=float(v[-1]),
+               p_s30=float(v[-1] - v[-7]) if len(v) > 7 else np.nan,
+               p_s60=float(v[-1] - v[-13]) if len(v) > 13 else np.nan,
+               p_since=float(e - mm[int(np.argmax(v))]), p_nmax=float((v == mx).sum()),
+               p_top60=float(np.mean(v[-12:] >= mx - 0.1)))
+    return out
+
+
+def apply_feed(f: dict) -> dict:
+    """Fold the feed into a feature row. A feed reading of X (whole °C) means the 5-minute mean
+    reached at least X − 0.9°F, so that becomes the floor alongside the hourly reports."""
+    f["mx_metar"] = f["mx"]
+    pm = f.get("p_mx", np.nan)
+    if not pd.isna(pm):
+        f["mx"] = float(max(f["mx"], pm - 0.9))
+        f["mx_P"] = f["mx"] - f["P"]
+    f["p_mx_metar"] = pm - f["mx_metar"]
+    f["p_now_mx"] = f.get("p_now", np.nan) - pm
+    return f
+
+
+def update_feed(city: str, start: date, end: date) -> pd.DataFrame:
+    """Create / extend {prefix}feed_history.csv (one row per day × hour, as it stood at that hour)."""
+    path = _paths(city)["feed"]
+    old = pd.read_csv(path, parse_dates=["date"]) if path.exists() else pd.DataFrame()
+    try:
+        F = fetch_minute_archive(city, start, end)
+    except Exception as e:
+        print(f"⚠️ [{city}] one-minute archive fetch failed ({e}) — keeping the existing feed history")
+        return old
+    rows = []
+    for d, g in F.groupby("date"):
+        for h in HOURS:
+            r = feed_features(g, h)
+            if not pd.isna(r["p_mx"]):
+                rows.append({"date": d, "h": float(h), **r})
+    new = pd.DataFrame(rows)
+    if len(old) and len(new):
+        old = old[~old["date"].isin(new["date"].unique())]
+    out = pd.concat([old, new]).sort_values(["date", "h"]) if len(new) else old
+    if len(out):
+        out.to_csv(path, index=False)
+    return out
+
+
 def fetch_lamp(city: str, start: date, end: date, tries: int = 4) -> pd.DataFrame:
     """Every LAMP run issued start..end (UTC days, inclusive): runtime, ftime, tmp, cld."""
     station = "K" + STATIONS[city][0]
@@ -577,6 +735,10 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
     if city in LAMP_CITIES:
         lt = update_lamp(city, start, end)
         lamp = {(r.date, r.h): {k: getattr(r, k) for k in LAMP_RAW} for r in lt.itertuples()} if len(lt) else {}
+    feed = {}
+    if city in FEED_CITIES:
+        ft = update_feed(city, start, end)
+        feed = {(r.date, r.h): {k: getattr(r, k) for k in FEED_RAW} for r in ft.itertuples()} if len(ft) else {}
     rows = []
     for d, g in obs.groupby("date"):
         if d not in days.index:
@@ -586,6 +748,9 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
         for h in HOURS:
             f = day_features(g, h, P, sd, d.dayofyear, crow, dsm_by_day.get(d))
             if f:
+                if city in FEED_CITIES:                 # feed first: it can raise the floor
+                    f.update(feed.get((d, float(h)), {k: np.nan for k in FEED_RAW}))
+                    apply_feed(f)
                 if city in LAMP_CITIES:
                     f.update(lamp.get((d, float(h)), {k: np.nan for k in LAMP_RAW}))
                     f.update(lamp_derived(f))
@@ -604,7 +769,7 @@ def update_history(city: str, refresh_days: int = 10, seed_csv: Optional[str] = 
 
 def _features(D: pd.DataFrame) -> list:
     """The base set, plus the hourly guidance where this city's history carries it."""
-    return FEATURES + [c for c in LAMP_FEATURES if c in D.columns]
+    return FEATURES + [c for c in LAMP_FEATURES + FEED_FEATURES if c in D.columns]
 
 
 def _fit(tr: pd.DataFrame):
@@ -807,6 +972,16 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
     f = day_features(g, h, float(P), sd if sd is not None else np.nan, target.timetuple().tm_yday, crow, dsm) if len(g) else None
     if f is None:
         return None
+    feed_used = False
+    if "p_mx" in getattr(bundle["model"], "feature_names_in_", []):
+        try:                                       # optional: without it the hourly reports still set the floor
+            fd = fetch_feed_live(city, target)
+            f.update(feed_features(fd, h, lat=0))  # everything already published counts
+            feed_used = not pd.isna(f.get("p_mx", np.nan))
+        except Exception as e:
+            print(f"   ⚠️ 5-minute feed unavailable ({e})")
+            f.update({k: np.nan for k in FEED_RAW})
+        apply_feed(f)
     if "lav_rem" in getattr(bundle["model"], "feature_names_in_", []):
         try:                                       # optional: missing guidance is passed as "unknown"
             raw = fetch_lamp(city, target - timedelta(days=1), target + timedelta(days=1), tries=2)
@@ -827,6 +1002,7 @@ def predict(city: str, target_date_iso: str, P: float, sd: Optional[float] = Non
         "obs_max": round(f["mx"], 1), "obs_now": round(f["now"], 1), "has_6hr_max": bool(f["has6"]),
         "dsm_max": f["dsm_max"] if f["has_dsm"] else None,
         "day_before": round(float(P), 1),
+        "feed_max": round(float(f["p_mx"]), 1) if feed_used else None,
         "lamp_max": None if pd.isna(f.get("lav_day", np.nan)) else round(float(f["lav_day"]), 1),
         "bucket_probs_1f": {f"{t}-{t + 1}": round(p, 4) for t, p in probs.items()},
     }

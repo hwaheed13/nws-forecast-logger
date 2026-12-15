@@ -148,3 +148,41 @@ def test_lamp_only_counts_hours_still_to_come():
 def test_model_without_guidance_columns_still_applies():
     assert im._features(pd.DataFrame(columns=im.FEATURES)) == im.FEATURES
     assert "lav_rem" in im._features(pd.DataFrame(columns=im.FEATURES + im.LAMP_FEATURES))
+
+
+def _minutes(temps_by_minute, day="2026-12-13", off=-8):
+    # local-standard minute → UTC rows, as the one-minute archive supplies them
+    base = pd.Timestamp(day) - pd.Timedelta(hours=off)
+    return pd.DataFrame({"t": [base + pd.Timedelta(minutes=m) for m in temps_by_minute],
+                         "f": list(temps_by_minute.values())})
+
+
+def test_feed_is_five_minute_mean_in_whole_celsius():
+    # 12:00–12:20 local: a 3-minute spike to 70 inside a steady 68
+    temps = {720 + i: 68 for i in range(21)}
+    for m in (729, 730, 731):
+        temps[m] = 70
+    F = im.minutes_to_feed(_minutes(temps), -8)
+    at = dict(zip(F.m, F.f))
+    assert at[725] == 68.0                       # 68°F = 20.0°C → 68.0
+    # mean of 726..730 = (68+68+68+70+70)/5 = 68.8°F = 20.4°C → 20°C → 68.0: a short spike does not count
+    assert at[730] == 68.0
+    assert F.date.iloc[0] == pd.Timestamp("2026-12-13")
+
+
+def test_feed_features_only_use_what_was_published():
+    g = pd.DataFrame({"m": np.arange(600, 900, 5)})
+    g["f"] = np.where(g.m == 780, 69.8, 66.2)            # one reading of 21°C at 1:00 PM
+    assert np.isnan(im.feed_features(g.iloc[:3], 11.0)["p_mx"])          # too few readings
+    assert im.feed_features(g, 13.0, lat=5)["p_mx"] == 66.2              # 1:00 PM reading not out yet at 12:55
+    f = im.feed_features(g, 14.0, lat=5)
+    assert f["p_mx"] == 69.8 and f["p_nmax"] == 1 and f["p_now"] == 66.2
+
+
+def test_feed_raises_the_floor_by_its_precision_only():
+    f = im.apply_feed({"mx": 66.0, "P": 68.0, "p_mx": 69.8, "p_now": 68.0})
+    assert abs(f["mx"] - 68.9) < 1e-6 and f["mx_metar"] == 66.0          # 21°C ⇒ at least 68.9°F
+    probs = im.int_probs([-1.0, 0.0, 1.0], 69.0, f["mx"])
+    assert min(probs) >= 69                                              # 68 is no longer possible
+    g = im.apply_feed({"mx": 70.0, "P": 68.0, "p_mx": np.nan})
+    assert g["mx"] == 70.0                                               # no feed: hourly reports stand
