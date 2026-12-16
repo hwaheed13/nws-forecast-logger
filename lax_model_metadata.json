@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-15T05:17:29.160730",
+  "trained_on": "2026-12-16T00:52:13.669896",
   "num_days": 287,
   "date_range": {
     "start": "2026-03-02",
@@ -38,16 +38,16 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 2.060819630713624,
+  "residual_std": 2.082742080586485,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
   "model_performance": {
-    "cv_temperature_mae": 1.45,
-    "cv_bucket_accuracy": 0.2681,
+    "cv_temperature_mae": 1.46,
+    "cv_bucket_accuracy": 0.2638,
     "insample_temperature_mae": 0.97,
-    "insample_bucket_accuracy": 0.3589,
-    "residual_std": 2.06
+    "insample_bucket_accuracy": 0.3624,
+    "residual_std": 2.08
   },
   "seasonal_performance": {
     "summer": {
@@ -64,49 +64,49 @@
     },
     "spring": {
       "days": 91,
-      "insample_mae": 1.21
+      "insample_mae": 1.19
     }
   },
   "top_features": [
     {
       "name": "accu_trend",
-      "importance": 0.1623
+      "importance": 0.1596
     },
     {
       "name": "month",
-      "importance": 0.1519
+      "importance": 0.1505
     },
     {
       "name": "accu_std",
-      "importance": 0.1495
+      "importance": 0.1486
     },
     {
       "name": "accu_last",
-      "importance": 0.1159
+      "importance": 0.1179
     },
     {
       "name": "nws_mean",
-      "importance": 0.0952
+      "importance": 0.0898
     },
     {
       "name": "nws_accu_mean_diff",
-      "importance": 0.0729
+      "importance": 0.0728
     },
     {
       "name": "day_of_year_sin",
-      "importance": 0.032
+      "importance": 0.0331
     },
     {
       "name": "nws_last",
-      "importance": 0.0262
+      "importance": 0.0287
     },
     {
       "name": "accu_mean",
-      "importance": 0.0249
+      "importance": 0.0261
     },
     {
-      "name": "day_of_year_cos",
-      "importance": 0.0195
+      "name": "nws_max",
+      "importance": 0.0221
     }
   ],
   "hyperparameters": {
