@@ -1,23 +1,23 @@
 {
-  "trained_on": "2026-12-18T05:06:50.922797",
+  "trained_on": "2026-12-18T05:19:23.633067",
   "version": "v16_unified_residual",
   "design": "ONE model, ALL HRRR-anchored labeled rows, ALL features. Predicts (actual_high - HRRR) \u2014 the HRRR error. Inference: final = HRRR + v16_residual.",
   "training_pool": "every row where (actual_high AND mm_hrrr_max) are populated \u2014 multiyear historical + NWS-log + intraday snapshots",
-  "anchor": "mm_hrrr_max_d1 only (day-before HRRR run, 1063 rows)",
+  "anchor": "mm_hrrr_max_d1 only (day-before HRRR run, 1064 rows)",
   "target": "actual_high - hrrr_anchor (HRRR error at inference lead)",
   "inference": "final_prediction = mm_hrrr_max + v16_regressor.predict(features)",
   "model": "HistGradientBoostingRegressor \u2014 handles per-row missing features natively",
   "v16_regression": {
     "cv_scheme": "date-grouped TimeSeriesSplit (5 folds, whole dates per side)",
-    "cv_mae": 2.1216810261915624,
+    "cv_mae": 2.1119957773648568,
     "cv_mae_target": "residual (actual_high - HRRR)",
-    "cv_bucket_accuracy": 0.3367231638418079,
+    "cv_bucket_accuracy": 0.3107344632768362,
     "cv_bucket_target": "|HRRR + residual \u2212 actual| \u2264 1\u00b0F",
-    "residual_std": 2.77344067824153,
-    "baseline_mae_hrrr_alone": 2.285418626528692,
-    "improvement_vs_hrrr_alone": 0.16373760033712959,
+    "residual_std": 2.7722796838471693,
+    "baseline_mae_hrrr_alone": 2.283552631578947,
+    "improvement_vs_hrrr_alone": 0.1715568542140904,
     "n_features": 179,
-    "n_training_rows": 1063
+    "n_training_rows": 1064
   },
   "feature_columns_v16": [
     "nws_first",
@@ -216,17 +216,17 @@
     ],
     "holdout_n": 177,
     "holdout_coverage_raw": {
-      "0.05": 0.09,
-      "0.1": 0.141,
-      "0.2": 0.237,
-      "0.3": 0.316,
-      "0.4": 0.508,
-      "0.5": 0.627,
-      "0.6": 0.678,
-      "0.7": 0.751,
-      "0.8": 0.825,
-      "0.9": 0.927,
-      "0.95": 0.966
+      "0.05": 0.079,
+      "0.1": 0.158,
+      "0.2": 0.328,
+      "0.3": 0.356,
+      "0.4": 0.52,
+      "0.5": 0.638,
+      "0.6": 0.667,
+      "0.7": 0.746,
+      "0.8": 0.847,
+      "0.9": 0.898,
+      "0.95": 0.955
     },
     "holdout_coverage_conformal": {
       "0.05": 0.051,
@@ -242,20 +242,20 @@
       "0.95": 0.949
     },
     "conformal_offsets": {
-      "0.05": -1.373,
-      "0.1": -0.655,
-      "0.2": -0.419,
-      "0.3": -0.162,
-      "0.4": -0.611,
-      "0.5": -0.541,
-      "0.6": -0.252,
-      "0.7": -0.462,
-      "0.8": -0.061,
-      "0.9": -0.356,
-      "0.95": -0.612
+      "0.05": -1.114,
+      "0.1": -0.822,
+      "0.2": -0.862,
+      "0.3": -0.257,
+      "0.4": -0.604,
+      "0.5": -0.483,
+      "0.6": -0.267,
+      "0.7": -0.191,
+      "0.8": -0.261,
+      "0.9": -0.04,
+      "0.95": -0.248
     },
-    "holdout_bucket_argmax_acc": 0.1921,
-    "holdout_bucket_within1_acc": 0.4972
+    "holdout_bucket_argmax_acc": 0.2034,
+    "holdout_bucket_within1_acc": 0.5367
   },
   "top_feature_importances": []
 }
