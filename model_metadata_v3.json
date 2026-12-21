@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-21T05:05:03.673356",
+  "trained_on": "2026-12-21T05:16:54.716912",
   "version": "v3_unified_regression",
   "num_days": 1814,
   "num_forecast_days": 519,
@@ -10,32 +10,36 @@
   },
   "performance": {
     "cv_mae": 1.13,
-    "cv_bucket_accuracy_1f": 0.2597,
-    "residual_std": 2.15,
+    "cv_bucket_accuracy_1f": 0.267,
+    "residual_std": 1.67,
     "per_fold_mae": [
       1.06,
       1.07,
       0.92,
-      1.07,
-      1.51
+      1.1,
+      1.5
     ],
     "per_fold_bucket_acc": [
-      0.3041,
-      0.2152
+      0.3088,
+      0.2252
     ]
   },
   "top_features": [
     {
-      "name": "mm_mean",
-      "importance": 0.5616
+      "name": "atm_predicted_high",
+      "importance": 0.4483
     },
     {
-      "name": "atm_predicted_high",
-      "importance": 0.1801
+      "name": "mm_mean",
+      "importance": 0.314
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.0558
+      "importance": 0.0326
+    },
+    {
+      "name": "accu_last",
+      "importance": 0.0004
     },
     {
       "name": "atm_925mb_temp_max",
@@ -46,7 +50,7 @@
       "importance": 0.0003
     },
     {
-      "name": "accu_post_9am_delta",
+      "name": "atm_dewpoint_mean",
       "importance": 0.0002
     },
     {
@@ -54,7 +58,15 @@
       "importance": 0.0002
     },
     {
-      "name": "accu_last",
+      "name": "mm_gem_max",
+      "importance": 0.0002
+    },
+    {
+      "name": "mm_nbm_max",
+      "importance": 0.0002
+    },
+    {
+      "name": "mm_icon_max",
       "importance": 0.0002
     },
     {
@@ -62,7 +74,7 @@
       "importance": 0.0002
     },
     {
-      "name": "mm_icon_max",
+      "name": "prev_day_high",
       "importance": 0.0002
     },
     {

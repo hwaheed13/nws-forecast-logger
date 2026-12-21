@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-21T05:05:41.326028",
+  "trained_on": "2026-12-21T05:17:38.482992",
   "version": "v3_unified_regression",
   "num_days": 1814,
   "num_forecast_days": 293,
@@ -9,44 +9,48 @@
     "end": "2026-12-20"
   },
   "performance": {
-    "cv_mae": 1.07,
-    "cv_bucket_accuracy_1f": 0.314,
-    "residual_std": 1.44,
+    "cv_mae": 1.06,
+    "cv_bucket_accuracy_1f": 0.3208,
+    "residual_std": 1.42,
     "per_fold_mae": [
       1.72,
       0.9,
       0.88,
       0.79,
-      1.05
+      1.02
     ],
     "per_fold_bucket_acc": [
-      0.314
+      0.3208
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.5537
+      "importance": 0.5779
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.5147
+      "importance": 0.5156
     },
     {
       "name": "mm_mean",
-      "importance": 0.0023
+      "importance": 0.0027
     },
     {
       "name": "mm_icon_max",
-      "importance": 0.0013
+      "importance": 0.001
     },
     {
       "name": "atm_overnight_min",
       "importance": 0.001
     },
     {
-      "name": "intra_temp_9am",
-      "importance": 0.0007
+      "name": "day_of_year_sin",
+      "importance": 0.0006
+    },
+    {
+      "name": "atm_temp_range",
+      "importance": 0.0005
     },
     {
       "name": "prev_day_high",
@@ -61,19 +65,19 @@
       "importance": 0.0004
     },
     {
+      "name": "day_of_year_cos",
+      "importance": 0.0004
+    },
+    {
       "name": "atm_pressure_mean",
-      "importance": 0.0004
-    },
-    {
-      "name": "atm_pressure_change",
-      "importance": 0.0004
-    },
-    {
-      "name": "mm_gem_max",
       "importance": 0.0003
     },
     {
-      "name": "atm_wind_mean",
+      "name": "atm_pressure_change",
+      "importance": 0.0003
+    },
+    {
+      "name": "atm_morning_temp_6am",
       "importance": 0.0003
     },
     {
@@ -81,7 +85,11 @@
       "importance": 0.0003
     },
     {
-      "name": "day_of_year_cos",
+      "name": "mm_spread",
+      "importance": 0.0003
+    },
+    {
+      "name": "atm_dewpoint_mean",
       "importance": 0.0003
     }
   ],
