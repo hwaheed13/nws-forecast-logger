@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-23T11:56:33.917161",
+  "trained_on": "2026-12-23T12:24:37.630095",
   "num_days": 521,
   "date_range": {
     "start": "2025-07-03",
@@ -38,15 +38,15 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 1.7177907924193112,
+  "residual_std": 1.7175393065000037,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
   "model_performance": {
     "cv_temperature_mae": 1.15,
-    "cv_bucket_accuracy": 0.3535,
+    "cv_bucket_accuracy": 0.3465,
     "insample_temperature_mae": 0.71,
-    "insample_bucket_accuracy": 0.4894,
+    "insample_bucket_accuracy": 0.5221,
     "residual_std": 1.72
   },
   "seasonal_performance": {
@@ -64,49 +64,49 @@
     },
     "spring": {
       "days": 92,
-      "insample_mae": 0.74
+      "insample_mae": 0.75
     }
   },
   "top_features": [
     {
       "name": "day_of_year_cos",
-      "importance": 0.161
+      "importance": 0.1691
     },
     {
       "name": "accu_trend",
-      "importance": 0.1592
+      "importance": 0.159
     },
     {
       "name": "accu_last",
-      "importance": 0.1312
+      "importance": 0.1189
     },
     {
       "name": "accu_spread",
-      "importance": 0.1123
+      "importance": 0.1156
     },
     {
       "name": "rolling_bias_21d",
-      "importance": 0.0867
-    },
-    {
-      "name": "accu_std",
-      "importance": 0.0836
+      "importance": 0.0932
     },
     {
       "name": "nws_mean",
-      "importance": 0.077
+      "importance": 0.0896
     },
     {
-      "name": "accu_min",
-      "importance": 0.0301
+      "name": "accu_std",
+      "importance": 0.0747
     },
     {
       "name": "nws_std",
-      "importance": 0.0288
+      "importance": 0.0319
     },
     {
       "name": "forecast_acceleration",
-      "importance": 0.0265
+      "importance": 0.0264
+    },
+    {
+      "name": "accu_min",
+      "importance": 0.0239
     }
   ],
   "hyperparameters": {
