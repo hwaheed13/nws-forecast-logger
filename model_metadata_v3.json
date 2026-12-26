@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-26T11:23:09.810403",
+  "trained_on": "2026-12-26T11:46:49.749353",
   "version": "v3_unified_regression",
   "num_days": 1819,
   "num_forecast_days": 524,
@@ -9,60 +9,48 @@
     "end": "2026-12-25"
   },
   "performance": {
-    "cv_mae": 1.11,
-    "cv_bucket_accuracy_1f": 0.2698,
-    "residual_std": 1.65,
+    "cv_mae": 1.13,
+    "cv_bucket_accuracy_1f": 0.256,
+    "residual_std": 1.69,
     "per_fold_mae": [
       1.06,
       1.1,
       0.9,
-      1.09,
-      1.41
+      1.11,
+      1.5
     ],
     "per_fold_bucket_acc": [
-      0.2986,
-      0.2409
+      0.2941,
+      0.2178
     ]
   },
   "top_features": [
     {
       "name": "atm_predicted_high",
-      "importance": 0.4212
+      "importance": 0.475
     },
     {
       "name": "mm_mean",
-      "importance": 0.2513
+      "importance": 0.2362
     },
     {
       "name": "mm_hrrr_max",
-      "importance": 0.063
+      "importance": 0.0532
     },
     {
       "name": "atm_925mb_temp_max",
+      "importance": 0.0004
+    },
+    {
+      "name": "accu_last",
       "importance": 0.0003
     },
     {
       "name": "accu_post_9am_delta",
-      "importance": 0.0002
+      "importance": 0.0003
     },
     {
       "name": "day_of_year_sin",
-      "importance": 0.0002
-    },
-    {
-      "name": "mm_icon_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "atm_dewpoint_mean",
-      "importance": 0.0002
-    },
-    {
-      "name": "mm_gem_max",
-      "importance": 0.0002
-    },
-    {
-      "name": "atm_wind_dir_sin",
       "importance": 0.0002
     },
     {
@@ -70,19 +58,31 @@
       "importance": 0.0002
     },
     {
-      "name": "atm_vs_forecast_diff",
-      "importance": 0.0001
+      "name": "mm_icon_max",
+      "importance": 0.0002
     },
     {
-      "name": "mm_gem_hrdps_max",
-      "importance": 0.0001
+      "name": "mm_gem_max",
+      "importance": 0.0002
     },
     {
-      "name": "intra_heating_rate_pm",
-      "importance": 0.0001
+      "name": "atm_dewpoint_mean",
+      "importance": 0.0002
+    },
+    {
+      "name": "atm_wind_dir_sin",
+      "importance": 0.0002
+    },
+    {
+      "name": "prev_day_high",
+      "importance": 0.0002
     },
     {
       "name": "atm_wind_dir_cos",
+      "importance": 0.0001
+    },
+    {
+      "name": "atm_pressure_mean",
       "importance": 0.0001
     }
   ],
