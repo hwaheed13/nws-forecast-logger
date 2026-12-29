@@ -1,11 +1,11 @@
 {
   "version": "v17_consensus",
   "city": "lax",
-  "trained_on": "2026-12-28T13:51:31.304688Z",
+  "trained_on": "2026-12-29T05:07:56.829927Z",
   "design": "final = skill-weighted stack of {GBM residual on a debiased multi-source day-before anchor, debiased AccuWeather, debiased NWS}",
   "lead": "day-before (every training input is what the source said the day before)",
-  "n_training_rows": 1074,
-  "train_end": "2026-12-27",
+  "n_training_rows": 1075,
+  "train_end": "2026-12-28",
   "inputs": [
     "m_hrrr",
     "m_nbm",
@@ -21,109 +21,109 @@
     "accu_d1"
   ],
   "anchor_weights": {
-    "m_hrrr": 0.134,
-    "m_nbm": 0.46,
-    "m_gfs": 0.314,
-    "m_ecmwf": 0.136,
-    "m_aifs": 0.237,
-    "m_icon": 0.458,
-    "m_gem": 0.474,
-    "m_ukmo": 0.275,
+    "m_hrrr": 0.138,
+    "m_nbm": 0.462,
+    "m_gfs": 0.317,
+    "m_ecmwf": 0.137,
+    "m_aifs": 0.235,
+    "m_icon": 0.459,
+    "m_gem": 0.473,
+    "m_ukmo": 0.273,
     "m_arpege": 0.349,
-    "m_jma": 0.205,
-    "nws_d1": 0.203,
-    "accu_d1": 0.441
+    "m_jma": 0.202,
+    "nws_d1": 0.205,
+    "accu_d1": 0.438
   },
   "anchor_bias_f": {
-    "m_hrrr": -1.07,
-    "m_nbm": -1.48,
-    "m_gfs": -1.99,
-    "m_ecmwf": -1.72,
-    "m_aifs": -3.21,
-    "m_icon": 0.15,
+    "m_hrrr": -1.03,
+    "m_nbm": -1.45,
+    "m_gfs": -1.98,
+    "m_ecmwf": -1.76,
+    "m_aifs": -3.26,
+    "m_icon": 0.14,
     "m_gem": -2.29,
-    "m_ukmo": -3.14,
-    "m_arpege": -3.21,
-    "m_jma": -3.57,
-    "nws_d1": -0.22,
-    "accu_d1": -0.03
+    "m_ukmo": -3.17,
+    "m_arpege": -3.25,
+    "m_jma": -3.61,
+    "nws_d1": -0.18,
+    "accu_d1": -0.02
   },
   "stack_weights": {
-    "gbm": 0.627,
-    "accu": 0.302,
-    "nws": 0.071
+    "gbm": 0.641,
+    "accu": 0.29,
+    "nws": 0.069
   },
   "error_scale": {
-    "base_f": 0.653,
-    "per_f_of_spread": 0.22,
+    "base_f": 0.684,
+    "per_f_of_spread": 0.211,
     "n_oos_errors": 356
   },
   "calibration": [
     {
-      "said": 0.328,
-      "happened": 0.375,
-      "n": 44
+      "said": 0.327,
+      "happened": 0.353,
+      "n": 34
     },
     {
       "said": 0.376,
-      "happened": 0.444,
-      "n": 85
+      "happened": 0.429,
+      "n": 91
     },
     {
-      "said": 0.424,
-      "happened": 0.452,
-      "n": 83
+      "said": 0.423,
+      "happened": 0.408,
+      "n": 84
     },
     {
-      "said": 0.476,
-      "happened": 0.496,
-      "n": 69
+      "said": 0.473,
+      "happened": 0.474,
+      "n": 76
     },
     {
-      "said": 0.553,
-      "happened": 0.574,
-      "n": 74
+      "said": 0.548,
+      "happened": 0.596,
+      "n": 70
     }
   ],
   "walk_forward": {
     "last_30d": {
       "model": {
         "n": 30,
-        "mae": 1.115,
-        "bias": 0.143,
+        "mae": 1.09,
+        "bias": 0.085,
         "bucket_hit": 0.517,
         "bucket_hit_prob_pick": 0.5,
-        "mean_confidence": 0.497
+        "mean_confidence": 0.496
       },
       "accuweather_day_before": {
         "n": 30,
         "mae": 1.133,
-        "bias": 0.0,
+        "bias": 0.067,
         "bucket_hit": 0.517
       },
       "nws_day_before": {
         "n": 30,
-        "mae": 1.5,
-        "bias": -0.167,
-        "bucket_hit": 0.45
+        "mae": 1.433,
+        "bias": -0.233,
+        "bucket_hit": 0.483
       },
-      "from": "2026-11-28",
-      "to": "2026-12-27"
+      "from": "2026-11-29",
+      "to": "2026-12-28"
     },
     "last_90d": {
       "model": {
         "n": 90,
-        "mae": 1.244,
-        "bias": 0.054,
+        "mae": 1.233,
+        "bias": 0.049,
         "bucket_hit": 0.489,
-        "bucket_hit_prob_pick": 0.5,
-        "mean_confidence": 0.488
+        "bucket_hit_prob_pick": 0.506,
+        "mean_confidence": 0.487
       },
       "accuweather_day_before": {
         "n": 90,
-        "mae": 1.422,
-        "bias": -0.489,
-        "bucket_hit": 0.456
+        "mae": 1.411,
+        "bias": -0.456,
+        "bucket_hit": 0.461
       },
       "nws_day_before": {
         "n": 90,
@@ -131,38 +131,38 @@
         "bias": -0.533,
         "bucket_hit": 0.322
       },
-      "from": "2026-09-29",
-      "to": "2026-12-27"
+      "from": "2026-09-30",
+      "to": "2026-12-28"
     },
     "all": {
       "model": {
-        "n": 300,
-        "mae": 1.322,
-        "bias": -0.203,
-        "bucket_hit": 0.493,
-        "bucket_hit_prob_pick": 0.497,
+        "n": 301,
+        "mae": 1.319,
+        "bias": -0.232,
+        "bucket_hit": 0.49,
+        "bucket_hit_prob_pick": 0.485,
         "mean_confidence": 0.43
       },
       "accuweather_day_before": {
-        "n": 300,
-        "mae": 1.547,
-        "bias": -0.393,
+        "n": 301,
+        "mae": 1.545,
+        "bias": -0.389,
         "bucket_hit": 0.45
       },
       "nws_day_before": {
-        "n": 300,
-        "mae": 2.143,
+        "n": 301,
+        "mae": 2.136,
         "bias": -0.037,
-        "bucket_hit": 0.327
+        "bucket_hit": 0.329
       },
       "from": "2026-03-03",
-      "to": "2026-12-27"
+      "to": "2026-12-28"
     }
   },
   "gate": {
     "window": "last_90d",
-    "model_mae": 1.244,
-    "best_public_mae": 1.422,
+    "model_mae": 1.233,
+    "best_public_mae": 1.411,
     "edge_vs_best_public_f": 0.178,
     "passed": true,
     "note": "Stack is at least as accurate as the best free day-before forecast."
