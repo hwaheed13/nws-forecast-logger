@@ -1,9 +1,9 @@
 {
-  "trained_on": "2026-12-30T12:57:08.885249",
-  "num_days": 528,
+  "trained_on": "2026-12-31T05:05:01.680164",
+  "num_days": 529,
   "date_range": {
     "start": "2025-07-03",
-    "end": "2026-12-29"
+    "end": "2026-12-30"
   },
   "feature_columns": [
     "nws_first",
@@ -38,75 +38,75 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 1.844568724388607,
+  "residual_std": 1.8646555156234679,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
   "model_performance": {
-    "cv_temperature_mae": 1.2,
-    "cv_bucket_accuracy": 0.3409,
+    "cv_temperature_mae": 1.21,
+    "cv_bucket_accuracy": 0.3455,
     "insample_temperature_mae": 0.75,
-    "insample_bucket_accuracy": 0.4981,
-    "residual_std": 1.84
+    "insample_bucket_accuracy": 0.5028,
+    "residual_std": 1.86
   },
   "seasonal_performance": {
     "summer": {
       "days": 135,
-      "insample_mae": 0.73
+      "insample_mae": 0.74
     },
     "fall": {
       "days": 182,
-      "insample_mae": 0.69
+      "insample_mae": 0.68
     },
     "winter": {
-      "days": 119,
-      "insample_mae": 0.84
+      "days": 120,
+      "insample_mae": 0.83
     },
     "spring": {
       "days": 92,
-      "insample_mae": 0.79
+      "insample_mae": 0.8
     }
   },
   "top_features": [
     {
       "name": "day_of_year_cos",
-      "importance": 0.1902
+      "importance": 0.1922
     },
     {
       "name": "accu_trend",
-      "importance": 0.1318
-    },
-    {
-      "name": "accu_spread",
-      "importance": 0.0974
+      "importance": 0.1295
     },
     {
       "name": "accu_last",
-      "importance": 0.0861
+      "importance": 0.0916
+    },
+    {
+      "name": "accu_spread",
+      "importance": 0.0905
     },
     {
       "name": "accu_std",
-      "importance": 0.0823
+      "importance": 0.0721
     },
     {
       "name": "nws_mean",
-      "importance": 0.0636
+      "importance": 0.0692
     },
     {
       "name": "rolling_bias_21d",
-      "importance": 0.0595
-    },
-    {
-      "name": "accu_count",
-      "importance": 0.037
+      "importance": 0.069
     },
     {
       "name": "nws_std",
-      "importance": 0.0336
+      "importance": 0.0386
     },
     {
-      "name": "nws_accu_mean_diff",
-      "importance": 0.0291
+      "name": "accu_count",
+      "importance": 0.0312
+    },
+    {
+      "name": "forecast_acceleration",
+      "importance": 0.0272
     }
   ],
   "hyperparameters": {
