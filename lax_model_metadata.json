@@ -1,5 +1,5 @@
 {
-  "trained_on": "2026-12-31T05:05:39.397647",
+  "trained_on": "2026-12-31T05:19:14.461281",
   "num_days": 303,
   "date_range": {
     "start": "2026-03-02",
@@ -38,7 +38,7 @@
     "rolling_ml_error_7d",
     "has_accu_data"
   ],
-  "residual_std": 2.1283929086557287,
+  "residual_std": 2.1290779823516264,
   "bucket_method": "gaussian_from_regression",
   "base_source": "accu_last (fallback: nws_last)",
   "model_type": "HistGradientBoostingRegressor",
@@ -46,13 +46,13 @@
     "cv_temperature_mae": 1.54,
     "cv_bucket_accuracy": 0.236,
     "insample_temperature_mae": 0.94,
-    "insample_bucket_accuracy": 0.3729,
+    "insample_bucket_accuracy": 0.3762,
     "residual_std": 2.13
   },
   "seasonal_performance": {
     "summer": {
       "days": 92,
-      "insample_mae": 0.78
+      "insample_mae": 0.79
     },
     "fall": {
       "days": 90,
@@ -60,41 +60,41 @@
     },
     "winter": {
       "days": 30,
-      "insample_mae": 0.65
+      "insample_mae": 0.64
     },
     "spring": {
       "days": 91,
-      "insample_mae": 1.18
+      "insample_mae": 1.19
     }
   },
   "top_features": [
     {
       "name": "month",
-      "importance": 0.1772
+      "importance": 0.1819
     },
     {
       "name": "accu_trend",
-      "importance": 0.1684
+      "importance": 0.1691
     },
     {
       "name": "accu_std",
-      "importance": 0.1658
+      "importance": 0.1665
     },
     {
       "name": "accu_last",
-      "importance": 0.1335
+      "importance": 0.1299
     },
     {
       "name": "nws_mean",
-      "importance": 0.1017
+      "importance": 0.101
     },
     {
       "name": "nws_accu_mean_diff",
-      "importance": 0.091
+      "importance": 0.0887
     },
     {
       "name": "nws_last",
-      "importance": 0.0516
+      "importance": 0.0533
     },
     {
       "name": "day_of_year_sin",
@@ -102,11 +102,11 @@
     },
     {
       "name": "accu_mean",
-      "importance": 0.034
+      "importance": 0.0365
     },
     {
-      "name": "day_of_year_cos",
-      "importance": 0.0193
+      "name": "accu_max",
+      "importance": 0.0198
     }
   ],
   "hyperparameters": {
